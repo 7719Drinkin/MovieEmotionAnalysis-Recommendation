@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${MOVIE_DB_URL}
+    username: ${MOVIE_DB_USERNAME}
+    password: ${MOVIE_DB_PASSWORD}
+
+logging:
+  level:
+    root: INFO
+    com.drinkindev.moviedataanalysis: INFO

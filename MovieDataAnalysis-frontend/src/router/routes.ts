@@ -1,0 +1,46 @@
+import type { RouteRecordRaw } from 'vue-router'
+
+export const appRoutes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    component: () => import('@/layouts/AppLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'home',
+        component: () => import('@/views/public/HomeView.vue'),
+        meta: { title: '系统概览' },
+      },
+      {
+        path: 'movies',
+        name: 'movies',
+        component: () => import('@/views/public/MovieDiscoveryView.vue'),
+        meta: { title: '电影资源' },
+      },
+      {
+        path: 'analytics',
+        name: 'analytics',
+        component: () => import('@/views/public/AnalyticsOverviewView.vue'),
+        meta: { title: '数据分析' },
+      },
+      {
+        path: 'community',
+        name: 'community',
+        component: () => import('@/views/public/CommunityHubView.vue'),
+        meta: { title: '互动社区' },
+      },
+      {
+        path: 'admin',
+        name: 'admin',
+        component: () => import('@/views/admin/AdminDashboardView.vue'),
+        meta: { title: '管理后台' },
+      },
+    ],
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/public/NotFoundView.vue'),
+    meta: { title: '页面不存在' },
+  },
+]
