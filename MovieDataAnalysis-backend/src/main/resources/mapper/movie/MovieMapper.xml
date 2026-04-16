@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.movie.mapper.MovieMapper">
+
+    <resultMap id="MovieResultMap" type="com.drinkindev.moviedataanalysis.module.movie.entity.MovieEntity">
+        <id property="id" column="id"/>
+        <result property="sourceMovieCode" column="source_movie_code"/>
+        <result property="title" column="title"/>
+        <result property="originalTitle" column="original_title"/>
+        <result property="summary" column="summary"/>
+        <result property="posterUrl" column="poster_url"/>
+        <result property="releaseDate" column="release_date"/>
+        <result property="releaseYear" column="release_year"/>
+        <result property="runtimeMinutes" column="runtime_minutes"/>
+        <result property="language" column="language"/>
+        <result property="region" column="region"/>
+        <result property="status" column="status"/>
+        <result property="sourceId" column="source_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="BaseColumnList">
+        id,
+        source_movie_code,
+        title,
+        original_title,
+        summary,
+        poster_url,
+        release_date,
+        release_year,
+        runtime_minutes,
+        language,
+        region,
+        status,
+        source_id,
+        created_at,
+        updated_at
+    </sql>
+
+    <select id="selectById" resultMap="MovieResultMap">
+        SELECT
+        <include refid="BaseColumnList"/>
+        FROM movie
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIds" resultMap="MovieResultMap">
+        SELECT
+        <include refid="BaseColumnList"/>
+        FROM movie
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+</mapper>
