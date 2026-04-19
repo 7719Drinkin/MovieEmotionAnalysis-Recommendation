@@ -1,4 +1,8 @@
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+import logging
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.schemas import JobAcceptedResponse, JobRunRequest, JobStopRequest
@@ -7,11 +11,24 @@ from app.services.source_sync_service import SourceSyncService, StopRegistry
 settings = get_settings()
 stop_registry = StopRegistry()
 source_sync_service = SourceSyncService(settings, stop_registry)
+logger = logging.getLogger("movie-etl")
 
 app = FastAPI(
     title="MovieDataAnalysis ETL Service",
     version="0.1.0",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exception: RequestValidationError) -> JSONResponse:
+    body = await request.body()
+    logger.warning(
+        "Request validation failed path=%s errors=%s body=%s",
+        request.url.path,
+        exception.errors(),
+        body.decode("utf-8", errors="replace")[:2000],
+    )
+    return JSONResponse(status_code=422, content={"detail": exception.errors()})
 
 
 @app.get("/health")

@@ -2,7 +2,7 @@ package com.drinkindev.moviedataanalysis.infra.client.pythonetl;
 
 import java.util.Map;
 
-record PythonJobRunRequest(
+public record PythonJobRunRequest(
         String jobType,
         Long jobId,
         String runId,

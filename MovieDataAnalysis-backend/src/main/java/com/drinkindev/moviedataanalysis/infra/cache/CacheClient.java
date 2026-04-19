@@ -4,9 +4,11 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.Collections;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CacheClient {
@@ -15,7 +17,13 @@ public class CacheClient {
 
     @SuppressWarnings("unchecked")
     public <T> T get(String key) {
-        return (T) redisTemplate.opsForValue().get(key);
+        try {
+            return (T) redisTemplate.opsForValue().get(key);
+        } catch (RuntimeException exception) {
+            log.warn("Redis cache read failed, key={}", key, exception);
+            deleteQuietly(key);
+            return null;
+        }
     }
 
     public void put(String key, Object value, Duration ttl) {
@@ -41,6 +49,14 @@ public class CacheClient {
 
     public void delete(String key) {
         redisTemplate.delete(key);
+    }
+
+    private void deleteQuietly(String key) {
+        try {
+            redisTemplate.delete(key);
+        } catch (RuntimeException exception) {
+            log.warn("Redis cache cleanup failed, key={}", key, exception);
+        }
     }
 
     public void deleteAll(Collection<String> keys) {

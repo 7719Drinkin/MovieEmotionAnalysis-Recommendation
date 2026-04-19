@@ -4,6 +4,8 @@ import com.drinkindev.moviedataanalysis.config.properties.PythonEtlProperties;
 import com.drinkindev.moviedataanalysis.common.enums.ErrorCode;
 import com.drinkindev.moviedataanalysis.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -17,7 +19,11 @@ public class PythonEtlClientImpl implements PythonEtlClient {
     private final RestClient restClient;
 
     public PythonEtlClientImpl(PythonEtlProperties properties) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(properties.getConnectTimeout());
+        requestFactory.setReadTimeout(properties.getReadTimeout());
         this.restClient = RestClient.builder()
+                .requestFactory(requestFactory)
                 .baseUrl(trimTrailingSlash(properties.getBaseUrl()))
                 .build();
     }
@@ -49,6 +55,7 @@ public class PythonEtlClientImpl implements PythonEtlClient {
         try {
             restClient.post()
                     .uri(path)
+                    .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
                     .toBodilessEntity();

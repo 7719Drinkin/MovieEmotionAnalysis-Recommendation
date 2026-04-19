@@ -7,7 +7,12 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-@MapperScan("com.drinkindev.moviedataanalysis")
+@MapperScan({
+        "com.drinkindev.moviedataanalysis.module.admin.mapper",
+        "com.drinkindev.moviedataanalysis.module.analytics.mapper",
+        "com.drinkindev.moviedataanalysis.module.movie.mapper",
+        "com.drinkindev.moviedataanalysis.module.task.mapper"
+})
 public class MovieDataAnalysisApplication {
 
     public static void main(String[] args) {

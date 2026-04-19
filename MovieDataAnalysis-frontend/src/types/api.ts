@@ -134,3 +134,50 @@ export interface SourceSyncJobCreateRequest {
   priority?: number
   taskRemark?: string
 }
+
+export interface AnalyticsDateRangeParams {
+  startDate?: string
+  endDate?: string
+}
+
+export interface OverviewMetricsVO {
+  totalMovies: number
+  totalUsers: number
+  totalReviews: number
+  totalRatings: number
+  activeUsers: number
+}
+
+export interface MovieRankingParams {
+  rankType?: string
+  timeRange?: string
+  limit?: number
+}
+
+export interface MovieRankingItemVO {
+  rank: number
+  movieId: number
+  title: string
+  metricValue: string | number
+  posterUrl?: string | null
+}
+
+export interface GenreDistributionVO {
+  genreId: number
+  genreName: string
+  movieCount: number
+  avgScore: string | number
+  ratio: string | number
+}
+
+export interface ReleaseTrendParams extends AnalyticsDateRangeParams {
+  granularity?: string
+  groupByGenre?: boolean
+}
+
+export interface TrendPointVO {
+  axisLabel: string
+  metricValue: string | number
+  genreId?: number | null
+  genreName?: string | null
+}

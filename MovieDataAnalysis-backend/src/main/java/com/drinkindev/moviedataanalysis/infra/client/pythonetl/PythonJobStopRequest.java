@@ -1,6 +1,6 @@
 package com.drinkindev.moviedataanalysis.infra.client.pythonetl;
 
-record PythonJobStopRequest(
+public record PythonJobStopRequest(
         String jobType,
         Long jobId,
         String runId,
