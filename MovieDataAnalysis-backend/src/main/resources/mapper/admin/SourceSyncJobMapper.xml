@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.SourceSyncJobMapper">
+
+    <resultMap id="SourceSyncJobResultMap" type="com.drinkindev.moviedataanalysis.module.admin.entity.SourceSyncJobEntity">
+        <id property="id" column="id"/>
+        <result property="sourceId" column="source_id"/>
+        <result property="sourceName" column="source_name"/>
+        <result property="jobName" column="job_name"/>
+        <result property="runId" column="run_id"/>
+        <result property="traceId" column="trace_id"/>
+        <result property="syncMode" column="sync_mode"/>
+        <result property="batchSize" column="batch_size"/>
+        <result property="priority" column="priority"/>
+        <result property="taskRemark" column="task_remark"/>
+        <result property="status" column="status"/>
+        <result property="progress" column="progress"/>
+        <result property="successCount" column="success_count"/>
+        <result property="failedCount" column="failed_count"/>
+        <result property="triggerType" column="trigger_type"/>
+        <result property="errorCode" column="error_code"/>
+        <result property="startedAt" column="started_at"/>
+        <result property="finishedAt" column="finished_at"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="BaseColumnList">
+        j.id,
+        j.source_id,
+        d.source_name,
+        j.job_name,
+        j.run_id,
+        j.trace_id,
+        j.sync_mode,
+        j.batch_size,
+        j.priority,
+        j.task_remark,
+        j.status,
+        j.progress,
+        j.success_count,
+        j.failed_count,
+        j.trigger_type,
+        j.error_code,
+        j.started_at,
+        j.finished_at,
+        j.error_message,
+        j.created_by,
+        j.created_at,
+        j.updated_at
+    </sql>
+
+    <select id="selectById" resultMap="SourceSyncJobResultMap">
+        SELECT
+        <include refid="BaseColumnList"/>
+        FROM source_sync_job j
+        LEFT JOIN data_source_config d ON d.id = j.source_id
+        WHERE j.id = #{id}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM source_sync_job j
+        <where>
+            <if test="status != null and status != ''">
+                AND j.status = #{status}
+            </if>
+            <if test="sourceId != null">
+                AND j.source_id = #{sourceId}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectPage" resultMap="SourceSyncJobResultMap">
+        SELECT
+        <include refid="BaseColumnList"/>
+        FROM source_sync_job j
+        LEFT JOIN data_source_config d ON d.id = j.source_id
+        <where>
+            <if test="status != null and status != ''">
+                AND j.status = #{status}
+            </if>
+            <if test="sourceId != null">
+                AND j.source_id = #{sourceId}
+            </if>
+        </where>
+        ORDER BY j.created_at DESC, j.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countActiveBySourceId" resultType="long">
+        SELECT COUNT(1)
+        FROM source_sync_job
+        WHERE source_id = #{sourceId}
+          AND status IN ('PENDING', 'RUNNING')
+    </select>
+
+    <insert id="insert" parameterType="com.drinkindev.moviedataanalysis.module.admin.entity.SourceSyncJobEntity">
+        INSERT INTO source_sync_job (
+            id,
+            source_id,
+            job_name,
+            run_id,
+            trace_id,
+            sync_mode,
+            batch_size,
+            priority,
+            task_remark,
+            status,
+            progress,
+            success_count,
+            failed_count,
+            trigger_type,
+            error_code,
+            started_at,
+            finished_at,
+            error_message,
+            created_by,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{sourceId},
+            #{jobName},
+            #{runId},
+            #{traceId},
+            #{syncMode},
+            #{batchSize},
+            #{priority},
+            #{taskRemark},
+            #{status},
+            #{progress},
+            #{successCount},
+            #{failedCount},
+            #{triggerType},
+            #{errorCode},
+            #{startedAt},
+            #{finishedAt},
+            #{errorMessage},
+            #{createdBy},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE source_sync_job
+        SET status = #{status},
+            progress = #{progress},
+            error_code = #{errorCode},
+            error_message = #{errorMessage},
+            finished_at = #{finishedAt},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+</mapper>

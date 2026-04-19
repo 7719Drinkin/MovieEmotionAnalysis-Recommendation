@@ -47,4 +47,81 @@
           AND status = 'ENABLED'
         LIMIT 1
     </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM data_source_config
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND source_name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectPage" resultMap="DataSourceConfigResultMap">
+        SELECT
+        <include refid="BaseColumnList"/>
+        FROM data_source_config
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND source_name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY updated_at DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <insert id="insert" parameterType="com.drinkindev.moviedataanalysis.module.admin.entity.DataSourceConfigEntity">
+        INSERT INTO data_source_config (
+            id,
+            source_name,
+            source_type,
+            base_url,
+            auth_mode,
+            default_language,
+            default_region,
+            sync_config_json,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{sourceName},
+            #{sourceType},
+            #{baseUrl},
+            #{authMode},
+            #{defaultLanguage},
+            #{defaultRegion},
+            #{syncConfigJson},
+            #{status},
+            #{createdAt},
+            #{updatedAt}
+        )
+    </insert>
+
+    <update id="update" parameterType="com.drinkindev.moviedataanalysis.module.admin.entity.DataSourceConfigEntity">
+        UPDATE data_source_config
+        SET source_name = #{sourceName},
+            source_type = #{sourceType},
+            base_url = #{baseUrl},
+            auth_mode = #{authMode},
+            default_language = #{defaultLanguage},
+            default_region = #{defaultRegion},
+            sync_config_json = #{syncConfigJson},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE data_source_config
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
 </mapper>

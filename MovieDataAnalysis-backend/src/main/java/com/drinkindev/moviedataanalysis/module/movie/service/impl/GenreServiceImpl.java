@@ -6,6 +6,7 @@ import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
 import com.drinkindev.moviedataanalysis.module.movie.entity.GenreEntity;
 import com.drinkindev.moviedataanalysis.module.movie.mapper.GenreMapper;
 import com.drinkindev.moviedataanalysis.module.movie.service.GenreService;
+import com.drinkindev.moviedataanalysis.module.movie.vo.GenreVO;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,16 +21,18 @@ public class GenreServiceImpl implements GenreService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<GenreEntity> listEnabledGenres() {
+    public List<GenreVO> listEnabledGenres() {
         String cacheKey = RedisKeys.dictGenre();
 
         @SuppressWarnings("unchecked")
-        List<GenreEntity> cached = cacheClient.get(cacheKey);
+        List<GenreVO> cached = cacheClient.get(cacheKey);
         if (cached != null) {
             return cached;
         }
 
-        List<GenreEntity> genres = genreMapper.selectEnabledGenres();
+        List<GenreVO> genres = genreMapper.selectEnabledGenres().stream()
+                .map(this::toVO)
+                .toList();
         cacheClient.put(cacheKey, genres, CacheTtlConstants.DICTIONARY);
         return genres;
     }
@@ -37,6 +40,17 @@ public class GenreServiceImpl implements GenreService {
     @Override
     @Transactional(readOnly = true)
     public void refreshGenreCache() {
-        cacheClient.put(RedisKeys.dictGenre(), genreMapper.selectEnabledGenres(), CacheTtlConstants.DICTIONARY);
+        cacheClient.put(RedisKeys.dictGenre(), genreMapper.selectEnabledGenres().stream()
+                .map(this::toVO)
+                .toList(), CacheTtlConstants.DICTIONARY);
+    }
+
+    private GenreVO toVO(GenreEntity entity) {
+        return GenreVO.builder()
+                .genreId(entity.getId())
+                .name(entity.getName())
+                .parentId(entity.getParentId())
+                .sortNo(entity.getSortNo())
+                .build();
     }
 }

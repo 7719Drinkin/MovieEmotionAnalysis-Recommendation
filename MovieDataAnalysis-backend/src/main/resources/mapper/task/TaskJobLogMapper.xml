@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.task.mapper.TaskJobLogMapper">
+
+    <resultMap id="TaskJobLogResultMap" type="com.drinkindev.moviedataanalysis.module.task.entity.TaskJobLogEntity">
+        <id property="id" column="id"/>
+        <result property="taskType" column="task_type"/>
+        <result property="jobId" column="job_id"/>
+        <result property="runId" column="run_id"/>
+        <result property="traceId" column="trace_id"/>
+        <result property="stepNo" column="step_no"/>
+        <result property="logLevel" column="log_level"/>
+        <result property="message" column="message"/>
+        <result property="contextJson" column="context_json"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="BaseColumnList">
+        id,
+        task_type,
+        job_id,
+        run_id,
+        trace_id,
+        step_no,
+        log_level,
+        message,
+        context_json,
+        created_at
+    </sql>
+
+    <select id="countByJobRun" resultType="long">
+        SELECT COUNT(1)
+        FROM task_job_log
+        WHERE job_id = #{jobId}
+        <if test="runId != null and runId != ''">
+            AND run_id = #{runId}
+        </if>
+    </select>
+
+    <select id="selectByJobRun" resultMap="TaskJobLogResultMap">
+        SELECT
+        <include refid="BaseColumnList"/>
+        FROM task_job_log
+        WHERE job_id = #{jobId}
+        <if test="runId != null and runId != ''">
+            AND run_id = #{runId}
+        </if>
+        ORDER BY created_at ASC, id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <insert id="insert" parameterType="com.drinkindev.moviedataanalysis.module.task.entity.TaskJobLogEntity">
+        INSERT INTO task_job_log (
+            id,
+            task_type,
+            job_id,
+            run_id,
+            trace_id,
+            step_no,
+            log_level,
+            message,
+            context_json,
+            created_at
+        ) VALUES (
+            #{id},
+            #{taskType},
+            #{jobId},
+            #{runId},
+            #{traceId},
+            #{stepNo},
+            #{logLevel},
+            #{message},
+            #{contextJson},
+            #{createdAt}
+        )
+    </insert>
+</mapper>
