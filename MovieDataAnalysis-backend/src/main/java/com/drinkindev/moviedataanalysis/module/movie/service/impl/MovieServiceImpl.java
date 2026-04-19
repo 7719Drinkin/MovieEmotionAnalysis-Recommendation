@@ -9,11 +9,15 @@ import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
 import com.drinkindev.moviedataanalysis.module.movie.dto.MoviePageQuery;
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieCardProjection;
+import com.drinkindev.moviedataanalysis.module.movie.entity.MovieCreditProjection;
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieDetailProjection;
+import com.drinkindev.moviedataanalysis.module.movie.entity.MovieEntity;
 import com.drinkindev.moviedataanalysis.module.movie.mapper.MovieMapper;
 import com.drinkindev.moviedataanalysis.module.movie.service.MovieService;
 import com.drinkindev.moviedataanalysis.module.movie.vo.MovieCardVO;
+import com.drinkindev.moviedataanalysis.module.movie.vo.MovieCreditVO;
 import com.drinkindev.moviedataanalysis.module.movie.vo.MovieDetailVO;
+import com.drinkindev.moviedataanalysis.module.movie.vo.MovieMediaVO;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
@@ -28,6 +32,7 @@ public class MovieServiceImpl implements MovieService {
 
     private static final String DEFAULT_SORT_BY = "updatedAt";
     private static final String DEFAULT_SORT_DIRECTION = "DESC";
+    private static final String STATUS_ONLINE = "ONLINE";
 
     private final MovieMapper movieMapper;
     private final CacheClient cacheClient;
@@ -75,9 +80,44 @@ public class MovieServiceImpl implements MovieService {
         if (projection == null) {
             throw new BusinessException(ErrorCode.MOVIE_001);
         }
-        MovieDetailVO detail = toDetailVO(projection);
+        MovieDetailVO detail = toDetailVO(projection, listCreditVOs(movieId));
         cacheClient.put(cacheKey, detail, CacheTtlConstants.MOVIE_DETAIL);
         return detail;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MovieCreditVO> getMovieCredits(Long movieId) {
+        requireOnlineMovie(movieId);
+        String cacheKey = RedisKeys.movieCredits(movieId);
+
+        @SuppressWarnings("unchecked")
+        List<MovieCreditVO> cached = cacheClient.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        List<MovieCreditVO> credits = listCreditVOs(movieId);
+        cacheClient.put(cacheKey, credits, CacheTtlConstants.MOVIE_CREDITS);
+        return credits;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MovieMediaVO getMovieMedia(Long movieId) {
+        MovieEntity movie = requireOnlineMovie(movieId);
+        String cacheKey = RedisKeys.movieMedia(movieId);
+        MovieMediaVO cached = cacheClient.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        MovieMediaVO media = MovieMediaVO.builder()
+                .posterUrl(movie.getPosterUrl())
+                .galleryUrls(movieMapper.selectGalleryUrlsByMovieId(movieId))
+                .build();
+        cacheClient.put(cacheKey, media, CacheTtlConstants.MOVIE_MEDIA);
+        return media;
     }
 
     private MovieCardVO toCardVO(MovieCardProjection projection) {
@@ -92,7 +132,7 @@ public class MovieServiceImpl implements MovieService {
                 .build();
     }
 
-    private MovieDetailVO toDetailVO(MovieDetailProjection projection) {
+    private MovieDetailVO toDetailVO(MovieDetailProjection projection, List<MovieCreditVO> credits) {
         return MovieDetailVO.builder()
                 .movieId(projection.getMovieId())
                 .title(projection.getTitle())
@@ -107,10 +147,34 @@ public class MovieServiceImpl implements MovieService {
                 .scoreCount(projection.getScoreCount() == null ? 0 : projection.getScoreCount())
                 .genreNames(splitNames(projection.getGenreNames()))
                 .tagNames(splitNames(projection.getTagNames()))
-                .credits(Collections.emptyList())
+                .credits(credits)
                 .userFavorite(false)
                 .userRated(false)
                 .build();
+    }
+
+    private List<MovieCreditVO> listCreditVOs(Long movieId) {
+        return movieMapper.selectCreditsByMovieId(movieId).stream()
+                .map(this::toCreditVO)
+                .toList();
+    }
+
+    private MovieCreditVO toCreditVO(MovieCreditProjection projection) {
+        return MovieCreditVO.builder()
+                .personId(projection.getPersonId())
+                .personName(projection.getPersonName())
+                .relationType(projection.getRelationType())
+                .avatarUrl(projection.getAvatarUrl())
+                .sortNo(projection.getSortNo())
+                .build();
+    }
+
+    private MovieEntity requireOnlineMovie(Long movieId) {
+        MovieEntity movie = movieMapper.selectById(movieId);
+        if (movie == null || !STATUS_ONLINE.equals(movie.getStatus())) {
+            throw new BusinessException(ErrorCode.MOVIE_001);
+        }
+        return movie;
     }
 
     private List<Long> normalizeGenreIds(List<Long> genreIds) {

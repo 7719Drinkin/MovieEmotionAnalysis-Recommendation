@@ -2,6 +2,7 @@ package com.drinkindev.moviedataanalysis.module.movie.mapper;
 
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieEntity;
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieCardProjection;
+import com.drinkindev.moviedataanalysis.module.movie.entity.MovieCreditProjection;
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieDetailProjection;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,4 +35,8 @@ public interface MovieMapper {
             @Param("pageSize") long pageSize);
 
     MovieDetailProjection selectDetailById(@Param("id") Long id);
+
+    List<MovieCreditProjection> selectCreditsByMovieId(@Param("movieId") Long movieId);
+
+    List<String> selectGalleryUrlsByMovieId(@Param("movieId") Long movieId);
 }

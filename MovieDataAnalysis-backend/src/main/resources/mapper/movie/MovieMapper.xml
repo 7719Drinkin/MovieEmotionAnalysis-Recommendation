@@ -48,6 +48,14 @@
         <result property="tagNames" column="tag_names"/>
     </resultMap>
 
+    <resultMap id="MovieCreditProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.movie.entity.MovieCreditProjection">
+        <id property="personId" column="person_id"/>
+        <result property="personName" column="person_name"/>
+        <result property="relationType" column="relation_type"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="sortNo" column="sort_no"/>
+    </resultMap>
+
     <sql id="BaseColumnList">
         id,
         source_movie_code,
@@ -200,5 +208,38 @@
             m.region,
             s.avg_score,
             s.score_count
+    </select>
+
+    <select id="selectCreditsByMovieId" resultMap="MovieCreditProjectionResultMap">
+        SELECT
+            p.id AS person_id,
+            p.name AS person_name,
+            mp.relation_type,
+            p.avatar_url,
+            mp.sort_no
+        FROM movie_person mp
+        INNER JOIN person p ON p.id = mp.person_id
+        WHERE mp.movie_id = #{movieId}
+          AND p.status = 'ENABLED'
+        ORDER BY
+            CASE mp.relation_type
+                WHEN 'DIRECTOR' THEN 1
+                WHEN 'WRITER' THEN 2
+                WHEN 'STARRING' THEN 3
+                ELSE 4
+            END ASC,
+            mp.sort_no ASC,
+            p.id ASC
+        LIMIT 30
+    </select>
+
+    <select id="selectGalleryUrlsByMovieId" resultType="string">
+        SELECT media_url
+        FROM movie_media
+        WHERE movie_id = #{movieId}
+          AND media_type = 'BACKDROP'
+          AND status = 'ENABLED'
+        ORDER BY sort_no ASC, id ASC
+        LIMIT 12
     </select>
 </mapper>

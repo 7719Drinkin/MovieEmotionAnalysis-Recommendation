@@ -39,8 +39,22 @@ export interface MovieDetailVO extends MovieCardVO {
   region?: string | null
   scoreCount: number
   tagNames: string[]
+  credits: MovieCreditVO[]
   userFavorite: boolean
   userRated: boolean
+}
+
+export interface MovieCreditVO {
+  personId: number
+  personName: string
+  relationType: string
+  avatarUrl?: string | null
+  sortNo?: number | null
+}
+
+export interface MovieMediaVO {
+  posterUrl?: string | null
+  galleryUrls: string[]
 }
 
 export interface MoviePageParams {

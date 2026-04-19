@@ -150,6 +150,12 @@ class SourceSyncService:
                 detail = self._tmdb.get(f"/movie/{movie_id}", {"language": language})
                 self._repository.upsert_movie(connection, source_id, detail)
                 self._repository.upsert_movie_genres(connection, movie_id, detail.get("genres") or [])
+                credits = self._tmdb.get(f"/movie/{movie_id}/credits")
+                self._repository.upsert_credits(connection, movie_id, credits)
+                images = self._tmdb.get(f"/movie/{movie_id}/images", {
+                    "include_image_language": f"{language},null",
+                })
+                self._repository.upsert_movie_media(connection, movie_id, images)
                 synced_movies += 1
 
             progress = min(95, 20 + int(75 * min(synced_movies, target_count) / target_count))

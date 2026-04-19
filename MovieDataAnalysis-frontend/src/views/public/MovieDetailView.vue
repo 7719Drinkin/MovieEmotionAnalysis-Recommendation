@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { fetchMovieDetail } from '@/api/movie'
-import type { MovieDetailVO } from '@/types/api'
+import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia } from '@/api/movie'
+import type { MovieCreditVO, MovieDetailVO, MovieMediaVO } from '@/types/api'
 
 const route = useRoute()
 const movie = ref<MovieDetailVO | null>(null)
+const credits = ref<MovieCreditVO[]>([])
+const media = ref<MovieMediaVO | null>(null)
 const loading = ref(false)
 const errorMessage = ref('')
 
@@ -19,7 +21,14 @@ async function loadMovieDetail() {
   loading.value = true
   errorMessage.value = ''
   try {
-    movie.value = await fetchMovieDetail(movieId)
+    const [detail, creditList, mediaInfo] = await Promise.all([
+      fetchMovieDetail(movieId),
+      fetchMovieCredits(movieId),
+      fetchMovieMedia(movieId),
+    ])
+    movie.value = detail
+    credits.value = creditList
+    media.value = mediaInfo
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '电影详情加载失败'
   } finally {
@@ -139,8 +148,65 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="mt-8 rounded-[24px] border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm leading-7 text-amber-900">
-            演职员和媒体资源接口尚在下一轮开发中。当前详情页优先验证主数据、类型、标签和评分汇总读取。
+          <div class="mt-8">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-semibold text-slate-900">演职员</h3>
+              <span class="text-sm text-[var(--app-muted)]">{{ credits.length }} 人</span>
+            </div>
+            <div
+              v-if="credits.length === 0"
+              class="mt-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-4 text-sm text-amber-900"
+            >
+              暂无演职员数据。请重新执行包含 credits 的 TMDb 同步任务。
+            </div>
+            <div
+              v-else
+              class="mt-3 grid gap-3 sm:grid-cols-2"
+            >
+              <article
+                v-for="credit in credits"
+                :key="`${credit.personId}-${credit.relationType}`"
+                class="flex items-center gap-3 rounded-2xl bg-white/80 p-3"
+              >
+                <div class="h-12 w-12 overflow-hidden rounded-xl bg-slate-200">
+                  <img
+                    v-if="credit.avatarUrl"
+                    :alt="credit.personName"
+                    :src="credit.avatarUrl"
+                    class="h-full w-full object-cover"
+                  >
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-slate-900">{{ credit.personName }}</p>
+                  <p class="text-xs text-[var(--app-muted)]">{{ credit.relationType }}</p>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="mt-8">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-semibold text-slate-900">剧照</h3>
+              <span class="text-sm text-[var(--app-muted)]">{{ media?.galleryUrls.length ?? 0 }} 张</span>
+            </div>
+            <div
+              v-if="!media || media.galleryUrls.length === 0"
+              class="mt-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-4 text-sm text-amber-900"
+            >
+              暂无剧照数据。请重新执行包含 images 的 TMDb 同步任务。
+            </div>
+            <div
+              v-else
+              class="mt-3 grid gap-3 sm:grid-cols-2"
+            >
+              <img
+                v-for="url in media.galleryUrls"
+                :key="url"
+                :src="url"
+                alt="电影剧照"
+                class="h-36 w-full rounded-2xl object-cover"
+              >
+            </div>
           </div>
         </div>
       </div>

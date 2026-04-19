@@ -1,4 +1,5 @@
 from typing import Any
+import hashlib
 
 from pymysql.connections import Connection
 
@@ -142,10 +143,80 @@ class MovieRepository:
             cursor.executemany(sql, rows)
         return len(rows)
 
+    def upsert_credits(self, connection: Connection, movie_id: int, credits: dict[str, Any]) -> int:
+        people_rows: dict[int, tuple[Any, ...]] = {}
+        relation_rows: list[tuple[Any, ...]] = []
+
+        for item in credits.get("crew") or []:
+            relation_type = self._crew_relation_type(item)
+            if relation_type is None:
+                continue
+            person_id = int(item["id"])
+            people_rows[person_id] = self._person_row(item)
+            relation_rows.append(self._movie_person_row(movie_id, person_id, relation_type, item.get("order") or 0))
+
+        for item in credits.get("cast") or []:
+            order = int(item.get("order") or 0)
+            relation_type = "STARRING" if order <= 2 else "ACTOR"
+            person_id = int(item["id"])
+            people_rows[person_id] = self._person_row(item)
+            relation_rows.append(self._movie_person_row(movie_id, person_id, relation_type, order))
+
+        if people_rows:
+            self._upsert_people(connection, list(people_rows.values()))
+        if relation_rows:
+            self._upsert_movie_people(connection, relation_rows)
+        return len(relation_rows)
+
+    def upsert_movie_media(self, connection: Connection, movie_id: int, images: dict[str, Any]) -> int:
+        rows: list[tuple[Any, ...]] = []
+        for index, item in enumerate((images.get("backdrops") or [])[:12]):
+            image_url = self._build_backdrop_url(item.get("file_path"))
+            if image_url:
+                rows.append((self._stable_id(f"{movie_id}:BACKDROP:{image_url}"), movie_id, "BACKDROP", image_url, index + 1))
+
+        if not rows:
+            return 0
+
+        sql = """
+            INSERT INTO movie_media (
+                id,
+                movie_id,
+                media_type,
+                media_url,
+                sort_no,
+                status,
+                created_at,
+                updated_at
+            ) VALUES (
+                %s,
+                %s,
+                %s,
+                %s,
+                %s,
+                'ENABLED',
+                NOW(),
+                NOW()
+            )
+            ON DUPLICATE KEY UPDATE
+                media_type = VALUES(media_type),
+                sort_no = VALUES(sort_no),
+                status = 'ENABLED',
+                updated_at = NOW()
+        """
+        with connection.cursor() as cursor:
+            cursor.executemany(sql, rows)
+        return len(rows)
+
     def _build_image_url(self, poster_path: str | None) -> str | None:
         if not poster_path:
             return None
         return self._settings.tmdb_image_base_url.rstrip("/") + "/w500" + poster_path
+
+    def _build_backdrop_url(self, file_path: str | None) -> str | None:
+        if not file_path:
+            return None
+        return self._settings.tmdb_image_base_url.rstrip("/") + "/w780" + file_path
 
     def _extract_region(self, movie: dict[str, Any]) -> str | None:
         countries = movie.get("production_countries") or []
@@ -157,3 +228,104 @@ class MovieRepository:
         if not release_date:
             return None
         return release_date
+
+    def _upsert_people(self, connection: Connection, rows: list[tuple[Any, ...]]) -> None:
+        sql = """
+            INSERT INTO person (
+                id,
+                name,
+                foreign_name,
+                gender,
+                birthday,
+                avatar_url,
+                profile,
+                status,
+                created_at,
+                updated_at
+            ) VALUES (
+                %s,
+                %s,
+                %s,
+                %s,
+                NULL,
+                %s,
+                NULL,
+                'ENABLED',
+                NOW(),
+                NOW()
+            )
+            ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                foreign_name = VALUES(foreign_name),
+                gender = VALUES(gender),
+                avatar_url = VALUES(avatar_url),
+                status = 'ENABLED',
+                updated_at = NOW()
+        """
+        with connection.cursor() as cursor:
+            cursor.executemany(sql, rows)
+
+    def _upsert_movie_people(self, connection: Connection, rows: list[tuple[Any, ...]]) -> None:
+        sql = """
+            INSERT INTO movie_person (
+                id,
+                movie_id,
+                person_id,
+                relation_type,
+                sort_no,
+                created_at
+            ) VALUES (
+                %s,
+                %s,
+                %s,
+                %s,
+                %s,
+                NOW()
+            )
+            ON DUPLICATE KEY UPDATE
+                sort_no = VALUES(sort_no)
+        """
+        with connection.cursor() as cursor:
+            cursor.executemany(sql, rows)
+
+    def _person_row(self, item: dict[str, Any]) -> tuple[Any, ...]:
+        return (
+            int(item["id"]),
+            item.get("name") or item.get("original_name") or str(item["id"]),
+            item.get("original_name"),
+            self._gender_name(item.get("gender")),
+            self._build_profile_url(item.get("profile_path")),
+        )
+
+    def _movie_person_row(self, movie_id: int, person_id: int, relation_type: str, sort_no: int) -> tuple[Any, ...]:
+        return (
+            self._stable_id(f"{movie_id}:{person_id}:{relation_type}"),
+            movie_id,
+            person_id,
+            relation_type,
+            sort_no,
+        )
+
+    def _crew_relation_type(self, item: dict[str, Any]) -> str | None:
+        job = item.get("job") or ""
+        department = item.get("department") or ""
+        if job == "Director":
+            return "DIRECTOR"
+        if department == "Writing" or "Writer" in job or "Screenplay" in job:
+            return "WRITER"
+        return None
+
+    def _gender_name(self, gender: Any) -> str:
+        if gender == 1:
+            return "FEMALE"
+        if gender == 2:
+            return "MALE"
+        return "UNKNOWN"
+
+    def _build_profile_url(self, profile_path: str | None) -> str | None:
+        if not profile_path:
+            return None
+        return self._settings.tmdb_image_base_url.rstrip("/") + "/w185" + profile_path
+
+    def _stable_id(self, value: str) -> int:
+        return int(hashlib.sha1(value.encode("utf-8")).hexdigest()[:15], 16)
