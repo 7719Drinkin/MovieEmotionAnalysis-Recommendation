@@ -22,6 +22,32 @@
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
+    <resultMap id="MovieCardProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.movie.entity.MovieCardProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="posterUrl" column="poster_url"/>
+        <result property="releaseYear" column="release_year"/>
+        <result property="avgScore" column="avg_score"/>
+        <result property="genreNames" column="genre_names"/>
+        <result property="summary" column="summary"/>
+    </resultMap>
+
+    <resultMap id="MovieDetailProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.movie.entity.MovieDetailProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="originalTitle" column="original_title"/>
+        <result property="summary" column="summary"/>
+        <result property="posterUrl" column="poster_url"/>
+        <result property="releaseDate" column="release_date"/>
+        <result property="runtimeMinutes" column="runtime_minutes"/>
+        <result property="language" column="language"/>
+        <result property="region" column="region"/>
+        <result property="avgScore" column="avg_score"/>
+        <result property="scoreCount" column="score_count"/>
+        <result property="genreNames" column="genre_names"/>
+        <result property="tagNames" column="tag_names"/>
+    </resultMap>
+
     <sql id="BaseColumnList">
         id,
         source_movie_code,
@@ -55,5 +81,124 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">
             #{id}
         </foreach>
+    </select>
+
+    <sql id="MoviePageWhere">
+        m.status = 'ONLINE'
+        <if test="keyword != null and keyword != ''">
+            AND (
+                m.title LIKE CONCAT('%', #{keyword}, '%')
+                OR m.original_title LIKE CONCAT('%', #{keyword}, '%')
+                OR m.summary LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        <if test="yearStart != null">
+            AND m.release_year &gt;= #{yearStart}
+        </if>
+        <if test="yearEnd != null">
+            AND m.release_year &lt;= #{yearEnd}
+        </if>
+        <if test="scoreMin != null">
+            AND COALESCE(s.avg_score, 0) &gt;= #{scoreMin}
+        </if>
+        <if test="scoreMax != null">
+            AND COALESCE(s.avg_score, 0) &lt;= #{scoreMax}
+        </if>
+        <if test="genreIds != null and genreIds.size() &gt; 0">
+            AND EXISTS (
+                SELECT 1
+                FROM movie_genre mg_filter
+                WHERE mg_filter.movie_id = m.id
+                  AND mg_filter.genre_id IN
+                  <foreach collection="genreIds" item="genreId" open="(" separator="," close=")">
+                      #{genreId}
+                  </foreach>
+            )
+        </if>
+    </sql>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(DISTINCT m.id)
+        FROM movie m
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        WHERE
+        <include refid="MoviePageWhere"/>
+    </select>
+
+    <select id="selectPage" resultMap="MovieCardProjectionResultMap">
+        SELECT
+            m.id AS movie_id,
+            m.title,
+            m.poster_url,
+            m.release_year,
+            COALESCE(s.avg_score, 0) AS avg_score,
+            GROUP_CONCAT(DISTINCT g.name ORDER BY g.sort_no ASC, g.id ASC SEPARATOR ',') AS genre_names,
+            m.summary
+        FROM movie m
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        LEFT JOIN movie_genre mg ON mg.movie_id = m.id
+        LEFT JOIN genre g ON g.id = mg.genre_id AND g.status = 'ENABLED'
+        WHERE
+        <include refid="MoviePageWhere"/>
+        GROUP BY
+            m.id,
+            m.title,
+            m.poster_url,
+            m.release_year,
+            s.avg_score,
+            s.score_count,
+            m.summary,
+            m.updated_at
+        ORDER BY
+        <choose>
+            <when test="sortBy == 'releaseYear'">m.release_year</when>
+            <when test="sortBy == 'avgScore'">avg_score</when>
+            <when test="sortBy == 'scoreCount'">s.score_count</when>
+            <when test="sortBy == 'title'">m.title</when>
+            <otherwise>m.updated_at</otherwise>
+        </choose>
+        <choose>
+            <when test="sortDirection == 'ASC'">ASC</when>
+            <otherwise>DESC</otherwise>
+        </choose>
+        , m.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectDetailById" resultMap="MovieDetailProjectionResultMap">
+        SELECT
+            m.id AS movie_id,
+            m.title,
+            m.original_title,
+            m.summary,
+            m.poster_url,
+            m.release_date,
+            m.runtime_minutes,
+            m.language,
+            m.region,
+            COALESCE(s.avg_score, 0) AS avg_score,
+            COALESCE(s.score_count, 0) AS score_count,
+            GROUP_CONCAT(DISTINCT g.name ORDER BY g.sort_no ASC, g.id ASC SEPARATOR ',') AS genre_names,
+            GROUP_CONCAT(DISTINCT t.name ORDER BY t.name ASC SEPARATOR ',') AS tag_names
+        FROM movie m
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        LEFT JOIN movie_genre mg ON mg.movie_id = m.id
+        LEFT JOIN genre g ON g.id = mg.genre_id AND g.status = 'ENABLED'
+        LEFT JOIN movie_tag mt ON mt.movie_id = m.id
+        LEFT JOIN tag t ON t.id = mt.tag_id AND t.status = 'ENABLED'
+        WHERE m.id = #{id}
+          AND m.status = 'ONLINE'
+        GROUP BY
+            m.id,
+            m.title,
+            m.original_title,
+            m.summary,
+            m.poster_url,
+            m.release_date,
+            m.runtime_minutes,
+            m.language,
+            m.region,
+            s.avg_score,
+            s.score_count
     </select>
 </mapper>

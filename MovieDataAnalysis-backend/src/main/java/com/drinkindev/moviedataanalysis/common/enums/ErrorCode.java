@@ -19,6 +19,7 @@ public enum ErrorCode {
     TASK_004("TASK_004", "运行实例不匹配", HttpStatus.CONFLICT),
     TASK_005("TASK_005", "回调签名非法", HttpStatus.FORBIDDEN),
     TASK_006("TASK_006", "回调重复提交", HttpStatus.CONFLICT),
+    MOVIE_001("MOVIE_001", "电影不存在", HttpStatus.NOT_FOUND),
     INTEGRATION_001("INTEGRATION_001", "TMDb 请求失败", HttpStatus.BAD_GATEWAY),
     INTEGRATION_002("INTEGRATION_002", "Python ETL 服务不可用", HttpStatus.BAD_GATEWAY),
     INTEGRATION_003("INTEGRATION_003", "Redis 服务不可用", HttpStatus.BAD_GATEWAY),
