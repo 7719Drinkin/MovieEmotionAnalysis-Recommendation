@@ -18,6 +18,12 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { title: '电影资源' },
       },
       {
+        path: 'movies/:movieId',
+        name: 'movie-detail',
+        component: () => import('@/views/public/MovieDetailView.vue'),
+        meta: { title: '电影详情' },
+      },
+      {
         path: 'analytics',
         name: 'analytics',
         component: () => import('@/views/public/AnalyticsOverviewView.vue'),

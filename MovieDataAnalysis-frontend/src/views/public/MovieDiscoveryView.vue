@@ -149,10 +149,11 @@ onMounted(() => {
       v-else
       class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
-      <article
+      <RouterLink
         v-for="movie in movies"
         :key="movie.movieId"
         class="overflow-hidden rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] shadow-[0_18px_60px_rgba(120,53,15,0.08)]"
+        :to="`/movies/${movie.movieId}`"
       >
         <div class="grid grid-cols-[112px_1fr] gap-4 p-4">
           <div class="h-40 overflow-hidden rounded-2xl bg-slate-200">
@@ -193,7 +194,7 @@ onMounted(() => {
             </p>
           </div>
         </div>
-      </article>
+      </RouterLink>
     </div>
 
     <div class="flex items-center justify-between rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] p-4">
