@@ -208,6 +208,59 @@ class MovieRepository:
             cursor.executemany(sql, rows)
         return len(rows)
 
+    def upsert_keywords(self, connection: Connection, movie_id: int, keywords: dict[str, Any]) -> int:
+        keyword_items = keywords.get("keywords") or keywords.get("results") or []
+        if not keyword_items:
+            return 0
+
+        tag_rows = []
+        movie_tag_rows = []
+        for item in keyword_items:
+            tag_id = int(item["id"])
+            tag_rows.append((tag_id, item["name"]))
+            movie_tag_rows.append((self._stable_id(f"{movie_id}:TAG:{tag_id}"), movie_id, tag_id))
+
+        tag_sql = """
+            INSERT INTO tag (
+                id,
+                name,
+                tag_type,
+                status,
+                created_at,
+                updated_at
+            ) VALUES (
+                %s,
+                %s,
+                'THEME',
+                'ENABLED',
+                NOW(),
+                NOW()
+            )
+            ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                status = 'ENABLED',
+                updated_at = NOW()
+        """
+        movie_tag_sql = """
+            INSERT INTO movie_tag (
+                id,
+                movie_id,
+                tag_id,
+                weight
+            ) VALUES (
+                %s,
+                %s,
+                %s,
+                1.0000
+            )
+            ON DUPLICATE KEY UPDATE
+                weight = VALUES(weight)
+        """
+        with connection.cursor() as cursor:
+            cursor.executemany(tag_sql, tag_rows)
+            cursor.executemany(movie_tag_sql, movie_tag_rows)
+        return len(tag_rows)
+
     def _build_image_url(self, poster_path: str | None) -> str | None:
         if not poster_path:
             return None
