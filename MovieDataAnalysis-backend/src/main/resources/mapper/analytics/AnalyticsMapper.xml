@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.analytics.mapper.AnalyticsMapper">
+
+    <resultMap id="OverviewMetricsProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.analytics.entity.OverviewMetricsProjection">
+        <result property="totalMovies" column="total_movies"/>
+        <result property="totalUsers" column="total_users"/>
+        <result property="totalReviews" column="total_reviews"/>
+        <result property="totalRatings" column="total_ratings"/>
+        <result property="activeUsers" column="active_users"/>
+    </resultMap>
+
+    <resultMap id="MovieRankingProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.analytics.entity.MovieRankingProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="metricValue" column="metric_value"/>
+        <result property="posterUrl" column="poster_url"/>
+    </resultMap>
+
+    <resultMap id="GenreDistributionProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.analytics.entity.GenreDistributionProjection">
+        <id property="genreId" column="genre_id"/>
+        <result property="genreName" column="genre_name"/>
+        <result property="movieCount" column="movie_count"/>
+        <result property="avgScore" column="avg_score"/>
+        <result property="ratio" column="ratio"/>
+    </resultMap>
+
+    <resultMap id="TrendPointProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.analytics.entity.TrendPointProjection">
+        <result property="axisLabel" column="axis_label"/>
+        <result property="metricValue" column="metric_value"/>
+        <result property="genreId" column="genre_id"/>
+        <result property="genreName" column="genre_name"/>
+    </resultMap>
+
+    <sql id="FavoriteTimeWindow">
+        <if test="startAt != null">
+            AND f.created_at &gt;= #{startAt}
+        </if>
+        <if test="endAt != null">
+            AND f.created_at &lt; #{endAt}
+        </if>
+    </sql>
+
+    <sql id="BehaviorTimeWindow">
+        <if test="startAt != null">
+            AND b.created_at &gt;= #{startAt}
+        </if>
+        <if test="endAt != null">
+            AND b.created_at &lt; #{endAt}
+        </if>
+    </sql>
+
+    <sql id="MovieReleaseDateRange">
+        <if test="startDate != null">
+            AND m.release_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND m.release_date &lt;= #{endDate}
+        </if>
+    </sql>
+
+    <select id="selectOverview" resultMap="OverviewMetricsProjectionResultMap">
+        SELECT
+            (SELECT COUNT(1) FROM movie WHERE status = 'ONLINE') AS total_movies,
+            (SELECT COUNT(1) FROM user_account WHERE status != 'DELETED') AS total_users,
+            (SELECT COUNT(1) FROM movie_review WHERE audit_status = 'APPROVED') AS total_reviews,
+            (SELECT COUNT(1) FROM movie_rating WHERE status = 'ACTIVE') AS total_ratings,
+            (
+                SELECT COUNT(DISTINCT user_id)
+                FROM user_behavior_log
+                WHERE user_id IS NOT NULL
+                  AND created_at &gt;= #{activeStartAt}
+                  AND created_at &lt; #{activeEndAt}
+            ) AS active_users
+    </select>
+
+    <select id="selectMovieRanking" resultMap="MovieRankingProjectionResultMap">
+        SELECT
+            m.id AS movie_id,
+            m.title,
+            m.poster_url,
+            CAST(
+                <choose>
+                    <when test="rankType == 'SCORE_COUNT'">
+                        COALESCE(s.score_count, 0)
+                    </when>
+                    <when test="rankType == 'FAVORITE_COUNT'">
+                        COUNT(DISTINCT f.id)
+                    </when>
+                    <when test="rankType == 'HEAT'">
+                        COUNT(DISTINCT b.id) + COALESCE(s.score_count, 0) * 2 + COUNT(DISTINCT f.id) * 3
+                    </when>
+                    <otherwise>
+                        COALESCE(s.avg_score, 0) * LOG10(COALESCE(s.score_count, 0) + 1)
+                    </otherwise>
+                </choose>
+            AS DECIMAL(18,4)) AS metric_value
+        FROM movie m
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        LEFT JOIN favorite_record f ON f.target_type = 'MOVIE'
+            AND f.target_id = m.id
+            <include refid="FavoriteTimeWindow"/>
+        LEFT JOIN user_behavior_log b ON b.target_type = 'MOVIE'
+            AND b.target_id = m.id
+            <include refid="BehaviorTimeWindow"/>
+        WHERE m.status = 'ONLINE'
+        GROUP BY
+            m.id,
+            m.title,
+            m.poster_url,
+            s.avg_score,
+            s.score_count
+        ORDER BY metric_value DESC, m.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectGenreDistribution" resultMap="GenreDistributionProjectionResultMap">
+        SELECT
+            g.id AS genre_id,
+            g.name AS genre_name,
+            COUNT(DISTINCT m.id) AS movie_count,
+            CAST(ROUND(COALESCE(AVG(s.avg_score), 0), 2) AS DECIMAL(10,2)) AS avg_score,
+            CAST(
+                COALESCE(ROUND(COUNT(DISTINCT m.id) / NULLIF(total.total_count, 0), 4), 0)
+            AS DECIMAL(10,4)) AS ratio
+        FROM genre g
+        INNER JOIN movie_genre mg ON mg.genre_id = g.id
+        INNER JOIN movie m ON m.id = mg.movie_id
+            AND m.status = 'ONLINE'
+            <include refid="MovieReleaseDateRange"/>
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        CROSS JOIN (
+            SELECT COUNT(DISTINCT m0.id) AS total_count
+            FROM movie m0
+            WHERE m0.status = 'ONLINE'
+            <if test="startDate != null">
+                AND m0.release_date &gt;= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND m0.release_date &lt;= #{endDate}
+            </if>
+        ) total
+        WHERE g.status = 'ENABLED'
+        GROUP BY
+            g.id,
+            g.name,
+            g.sort_no,
+            total.total_count
+        ORDER BY movie_count DESC, g.sort_no ASC, g.id ASC
+    </select>
+
+    <select id="selectReleaseTrend" resultMap="TrendPointProjectionResultMap">
+        SELECT
+            <choose>
+                <when test="granularity == 'MONTH'">
+                    DATE_FORMAT(m.release_date, '%Y-%m')
+                </when>
+                <otherwise>
+                    CAST(m.release_year AS CHAR)
+                </otherwise>
+            </choose>
+            AS axis_label,
+            CAST(COUNT(DISTINCT m.id) AS DECIMAL(18,4)) AS metric_value
+            <if test="groupByGenre">
+                , g.id AS genre_id,
+                g.name AS genre_name
+            </if>
+        FROM movie m
+        <if test="groupByGenre">
+            INNER JOIN movie_genre mg ON mg.movie_id = m.id
+            INNER JOIN genre g ON g.id = mg.genre_id AND g.status = 'ENABLED'
+        </if>
+        WHERE m.status = 'ONLINE'
+        <choose>
+            <when test="granularity == 'MONTH'">
+                AND m.release_date IS NOT NULL
+            </when>
+            <otherwise>
+                AND m.release_year IS NOT NULL
+            </otherwise>
+        </choose>
+        <include refid="MovieReleaseDateRange"/>
+        GROUP BY axis_label
+        <if test="groupByGenre">
+            , g.id, g.name
+        </if>
+        ORDER BY axis_label ASC
+        <if test="groupByGenre">
+            , metric_value DESC, genre_id ASC
+        </if>
+    </select>
+</mapper>

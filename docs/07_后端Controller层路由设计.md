@@ -64,7 +64,7 @@
 | GET | `/analytics/overview` | 公开 | 平台概览指标 | `OverviewQuery` | `ApiResponse<OverviewMetricsVO>` |
 | GET | `/analytics/rankings/movies` | 公开 | 电影排行榜 | `MovieRankingQuery` | `ApiResponse<List<MovieRankingItemVO>>` |
 | GET | `/analytics/distribution/genres` | 公开 | 类型分布 | `DistributionQuery` | `ApiResponse<List<GenreDistributionVO>>` |
-| GET | `/analytics/trends/releases` | 公开 | 上映趋势 | `ReleaseTrendQuery` | `ApiResponse<List<TrendPointVO>>` |
+| GET | `/analytics/trends/releases` | 公开 | 上映趋势 | `granularity` `startDate?` `endDate?` `groupByGenre?` | `ApiResponse<List<TrendPointVO>>` |
 | GET | `/analytics/distribution/ratings` | 公开 | 评分分布 | `RatingDistributionQuery` | `ApiResponse<List<ScoreBucketVO>>` |
 | GET | `/analytics/sentiment/summary` | 公开 | 全站情感分析概览 | `SentimentSummaryQuery` | `ApiResponse<SentimentSummaryVO>` |
 | GET | `/analytics/sentiment/movies/{movieId}` | 公开 | 单片情感分析 | `movieId` `dateRange?` | `ApiResponse<MovieSentimentVO>` |
