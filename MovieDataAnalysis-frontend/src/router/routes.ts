@@ -41,6 +41,12 @@ export const appRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/AdminDashboardView.vue'),
         meta: { title: '管理后台' },
       },
+      {
+        path: 'admin/source-sync-jobs/:jobId',
+        name: 'admin-source-sync-job-detail',
+        component: () => import('@/views/admin/AdminSourceSyncJobDetailView.vue'),
+        meta: { title: '同步任务详情' },
+      },
     ],
   },
   {

@@ -181,10 +181,11 @@ onMounted(() => {
           v-else
           class="mt-5 space-y-3"
         >
-          <article
+          <RouterLink
             v-for="job in jobs"
             :key="job.jobId"
-            class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-4"
+            :to="{ name: 'admin-source-sync-job-detail', params: { jobId: job.jobId } }"
+            class="block rounded-[22px] border border-[var(--app-border)] bg-white/80 p-4 transition hover:-translate-y-0.5 hover:border-amber-300 hover:bg-white hover:shadow-[0_16px_45px_rgba(120,53,15,0.12)]"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -205,7 +206,8 @@ onMounted(() => {
             <p class="mt-2 text-xs text-[var(--app-muted)]">
               进度 {{ job.progress ?? 0 }}% · {{ job.finishedAt || job.startedAt || '等待执行' }}
             </p>
-          </article>
+            <p class="mt-3 text-xs font-semibold text-[var(--app-accent-strong)]">查看任务详情与日志 →</p>
+          </RouterLink>
         </div>
       </section>
     </div>
