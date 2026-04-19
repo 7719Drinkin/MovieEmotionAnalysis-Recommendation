@@ -181,3 +181,43 @@ export interface TrendPointVO {
   genreId?: number | null
   genreName?: string | null
 }
+
+export interface SentimentSummaryVO {
+  positiveRatio: string | number
+  neutralRatio: string | number
+  negativeRatio: string | number
+  totalSampleCount: number
+}
+
+export interface MovieSentimentVO extends SentimentSummaryVO {
+  movieId: number
+  title: string
+  keywords: string[]
+}
+
+export interface ReviewVO {
+  reviewId: number
+  movieId: number
+  movieTitle?: string | null
+  userId: number
+  nickname: string
+  avatarUrl?: string | null
+  content: string
+  imageUrls: string[]
+  score?: string | number | null
+  sentimentLabel?: string | null
+  likeCount: number
+  likedByCurrentUser: boolean
+  createdAt: string
+}
+
+export interface ReviewPageParams {
+  sortType?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface HotReviewParams {
+  movieId?: number
+  limit?: number
+}

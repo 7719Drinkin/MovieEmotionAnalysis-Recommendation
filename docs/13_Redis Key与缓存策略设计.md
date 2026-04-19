@@ -60,6 +60,8 @@
 | --- | --- | --- | --- |
 | `movie:search:{queryHash}` | 搜索结果页缓存 | `PageResponse<MovieCardVO>` JSON | 10 分钟 |
 | `movie:rank:{rankType}:{timeRange}` | 电影排行榜 | `List<MovieRankingItemVO>` JSON | 30 分钟 |
+| `movie:reviews:{movieId}:{sortType}:{pageNo}:{pageSize}` | 单片评论分页 | `PageResponse<ReviewVO>` JSON | 5 分钟 |
+| `review:hot:{scope}:{limit}` | 热门评论榜 | `List<ReviewVO>` JSON | 5 分钟 |
 | `playlist:featured:{scene}` | 推荐电影单 | `List<PlaylistCardVO>` JSON | 30 分钟 |
 
 说明：

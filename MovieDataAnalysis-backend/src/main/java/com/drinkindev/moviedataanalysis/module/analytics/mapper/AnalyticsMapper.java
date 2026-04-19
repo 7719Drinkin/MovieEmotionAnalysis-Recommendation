@@ -3,6 +3,7 @@ package com.drinkindev.moviedataanalysis.module.analytics.mapper;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.GenreDistributionProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.MovieRankingProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.OverviewMetricsProjection;
+import com.drinkindev.moviedataanalysis.module.analytics.entity.SentimentStatsProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.TrendPointProjection;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,4 +31,15 @@ public interface AnalyticsMapper {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,
             @Param("groupByGenre") boolean groupByGenre);
+
+    SentimentStatsProjection selectSentimentSummary(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    SentimentStatsProjection selectMovieSentiment(
+            @Param("movieId") Long movieId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    List<String> selectMovieSentimentKeywords(@Param("movieId") Long movieId, @Param("limit") int limit);
 }

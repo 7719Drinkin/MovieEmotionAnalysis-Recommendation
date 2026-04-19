@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.community.mapper.ReviewMapper">
+
+    <resultMap id="ReviewProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.community.entity.ReviewProjection">
+        <id property="reviewId" column="review_id"/>
+        <result property="movieId" column="movie_id"/>
+        <result property="movieTitle" column="movie_title"/>
+        <result property="userId" column="user_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="content" column="content"/>
+        <result property="imageUrlsCsv" column="image_urls_csv"/>
+        <result property="score" column="score"/>
+        <result property="sentimentLabel" column="sentiment_label"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="ReviewSelectColumns">
+        r.id AS review_id,
+        r.movie_id,
+        m.title AS movie_title,
+        r.user_id,
+        COALESCE(p.nickname, u.username, CONCAT('用户', r.user_id)) AS nickname,
+        p.avatar_url,
+        r.content,
+        GROUP_CONCAT(rm.media_url ORDER BY rm.sort_no ASC, rm.id ASC SEPARATOR ',') AS image_urls_csv,
+        r.score,
+        r.sentiment_label,
+        r.like_count,
+        r.created_at
+    </sql>
+
+    <sql id="ReviewJoins">
+        INNER JOIN movie m ON m.id = r.movie_id AND m.status = 'ONLINE'
+        LEFT JOIN user_profile p ON p.user_id = r.user_id
+        LEFT JOIN user_account u ON u.id = r.user_id
+        LEFT JOIN review_media rm ON rm.review_id = r.id
+    </sql>
+
+    <select id="countApprovedByMovieId" resultType="long">
+        SELECT COUNT(1)
+        FROM movie_review r
+        INNER JOIN movie m ON m.id = r.movie_id AND m.status = 'ONLINE'
+        WHERE r.audit_status = 'APPROVED'
+          AND r.movie_id = #{movieId}
+    </select>
+
+    <select id="selectApprovedByMovieId" resultMap="ReviewProjectionResultMap">
+        SELECT
+        <include refid="ReviewSelectColumns"/>
+        FROM movie_review r
+        <include refid="ReviewJoins"/>
+        WHERE r.audit_status = 'APPROVED'
+          AND r.movie_id = #{movieId}
+        GROUP BY
+            r.id,
+            r.movie_id,
+            m.title,
+            r.user_id,
+            p.nickname,
+            p.avatar_url,
+            u.username,
+            r.content,
+            r.score,
+            r.sentiment_label,
+            r.like_count,
+            r.created_at
+        <choose>
+            <when test="sortType == 'HOT'">
+                ORDER BY r.like_count DESC, r.created_at DESC, r.id DESC
+            </when>
+            <otherwise>
+                ORDER BY r.created_at DESC, r.id DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectHotReviews" resultMap="ReviewProjectionResultMap">
+        SELECT
+        <include refid="ReviewSelectColumns"/>
+        FROM movie_review r
+        <include refid="ReviewJoins"/>
+        WHERE r.audit_status = 'APPROVED'
+        <if test="movieId != null">
+          AND r.movie_id = #{movieId}
+        </if>
+        GROUP BY
+            r.id,
+            r.movie_id,
+            m.title,
+            r.user_id,
+            p.nickname,
+            p.avatar_url,
+            u.username,
+            r.content,
+            r.score,
+            r.sentiment_label,
+            r.like_count,
+            r.created_at
+        ORDER BY r.like_count DESC, r.created_at DESC, r.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -34,6 +34,15 @@
         <result property="genreName" column="genre_name"/>
     </resultMap>
 
+    <resultMap id="SentimentStatsProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.analytics.entity.SentimentStatsProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="positiveCount" column="positive_count"/>
+        <result property="neutralCount" column="neutral_count"/>
+        <result property="negativeCount" column="negative_count"/>
+        <result property="totalSampleCount" column="total_sample_count"/>
+    </resultMap>
+
     <sql id="FavoriteTimeWindow">
         <if test="startAt != null">
             AND f.created_at &gt;= #{startAt}
@@ -58,6 +67,15 @@
         </if>
         <if test="endDate != null">
             AND m.release_date &lt;= #{endDate}
+        </if>
+    </sql>
+
+    <sql id="ReviewCreatedDateRange">
+        <if test="startDate != null">
+            AND r.created_at &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND r.created_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)
         </if>
     </sql>
 
@@ -190,5 +208,44 @@
         <if test="groupByGenre">
             , metric_value DESC, genre_id ASC
         </if>
+    </select>
+
+    <select id="selectSentimentSummary" resultMap="SentimentStatsProjectionResultMap">
+        SELECT
+            SUM(CASE WHEN r.sentiment_label = 'POSITIVE' THEN 1 ELSE 0 END) AS positive_count,
+            SUM(CASE WHEN r.sentiment_label = 'NEUTRAL' THEN 1 ELSE 0 END) AS neutral_count,
+            SUM(CASE WHEN r.sentiment_label = 'NEGATIVE' THEN 1 ELSE 0 END) AS negative_count,
+            COUNT(1) AS total_sample_count
+        FROM movie_review r
+        WHERE r.audit_status = 'APPROVED'
+          AND r.sentiment_label IN ('POSITIVE', 'NEUTRAL', 'NEGATIVE')
+        <include refid="ReviewCreatedDateRange"/>
+    </select>
+
+    <select id="selectMovieSentiment" resultMap="SentimentStatsProjectionResultMap">
+        SELECT
+            m.id AS movie_id,
+            m.title,
+            SUM(CASE WHEN r.sentiment_label = 'POSITIVE' THEN 1 ELSE 0 END) AS positive_count,
+            SUM(CASE WHEN r.sentiment_label = 'NEUTRAL' THEN 1 ELSE 0 END) AS neutral_count,
+            SUM(CASE WHEN r.sentiment_label = 'NEGATIVE' THEN 1 ELSE 0 END) AS negative_count,
+            COUNT(r.id) AS total_sample_count
+        FROM movie m
+        LEFT JOIN movie_review r ON r.movie_id = m.id
+            AND r.audit_status = 'APPROVED'
+            AND r.sentiment_label IN ('POSITIVE', 'NEUTRAL', 'NEGATIVE')
+            <include refid="ReviewCreatedDateRange"/>
+        WHERE m.id = #{movieId}
+          AND m.status = 'ONLINE'
+        GROUP BY m.id, m.title
+    </select>
+
+    <select id="selectMovieSentimentKeywords" resultType="string">
+        SELECT t.name
+        FROM movie_tag mt
+        INNER JOIN tag t ON t.id = mt.tag_id AND t.status = 'ENABLED'
+        WHERE mt.movie_id = #{movieId}
+        ORDER BY mt.weight DESC, t.id ASC
+        LIMIT #{limit}
     </select>
 </mapper>

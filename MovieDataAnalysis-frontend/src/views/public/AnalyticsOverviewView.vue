@@ -6,12 +6,14 @@ import {
   fetchGenreDistribution,
   fetchMovieRankings,
   fetchReleaseTrends,
+  fetchSentimentSummary,
 } from '@/api/analytics'
 import type { ECharts } from 'echarts'
 import type {
   GenreDistributionVO,
   MovieRankingItemVO,
   OverviewMetricsVO,
+  SentimentSummaryVO,
   TrendPointVO,
 } from '@/types/api'
 
@@ -27,6 +29,7 @@ const rankings = ref<MovieRankingItemVO[]>([])
 const genreDistribution = ref<GenreDistributionVO[]>([])
 const releaseTrends = ref<TrendPointVO[]>([])
 const genreReleaseTrends = ref<TrendPointVO[]>([])
+const sentimentSummary = ref<SentimentSummaryVO | null>(null)
 const selectedRankType = ref('SCORE')
 const loading = ref(false)
 const rankingLoading = ref(false)
@@ -36,11 +39,13 @@ const rankingChartRef = ref<HTMLElement | null>(null)
 const genreChartRef = ref<HTMLElement | null>(null)
 const trendChartRef = ref<HTMLElement | null>(null)
 const genreTrendChartRef = ref<HTMLElement | null>(null)
+const sentimentChartRef = ref<HTMLElement | null>(null)
 
 let rankingChart: ECharts | null = null
 let genreChart: ECharts | null = null
 let trendChart: ECharts | null = null
 let genreTrendChart: ECharts | null = null
+let sentimentChart: ECharts | null = null
 
 const overviewCards = computed(() => [
   { label: '总电影数', value: overview.value?.totalMovies ?? 0, hint: 'ONLINE 状态电影' },
@@ -51,6 +56,12 @@ const overviewCards = computed(() => [
 ])
 
 const topGenre = computed(() => genreDistribution.value[0])
+
+const sentimentItems = computed(() => [
+  { label: '正向', value: sentimentSummary.value?.positiveRatio ?? 0, tone: 'text-emerald-700 bg-emerald-50' },
+  { label: '中性', value: sentimentSummary.value?.neutralRatio ?? 0, tone: 'text-sky-700 bg-sky-50' },
+  { label: '负向', value: sentimentSummary.value?.negativeRatio ?? 0, tone: 'text-rose-700 bg-rose-50' },
+])
 
 function toNumber(value: string | number | null | undefined) {
   const parsed = Number(value)
@@ -74,18 +85,20 @@ async function loadAnalytics() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const [overviewData, rankingData, genreData, trendData, genreTrendData] = await Promise.all([
+    const [overviewData, rankingData, genreData, trendData, genreTrendData, sentimentData] = await Promise.all([
       fetchAnalyticsOverview(),
       fetchMovieRankings({ rankType: selectedRankType.value, timeRange: 'ALL', limit: 10 }),
       fetchGenreDistribution(),
       fetchReleaseTrends({ granularity: 'YEAR', groupByGenre: false }),
       fetchReleaseTrends({ granularity: 'YEAR', groupByGenre: true }),
+      fetchSentimentSummary(),
     ])
     overview.value = overviewData
     rankings.value = rankingData
     genreDistribution.value = genreData
     releaseTrends.value = trendData
     genreReleaseTrends.value = genreTrendData
+    sentimentSummary.value = sentimentData
     await renderCharts()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '统计数据加载失败'
@@ -125,6 +138,7 @@ async function renderCharts() {
     renderGenreChart(),
     renderTrendChart(),
     renderGenreTrendChart(),
+    renderSentimentChart(),
   ])
 }
 
@@ -238,11 +252,41 @@ async function renderGenreTrendChart() {
   })
 }
 
+async function renderSentimentChart() {
+  await nextTick()
+  sentimentChart = ensureChart(sentimentChartRef.value, sentimentChart)
+  if (!sentimentChart) {
+    return
+  }
+
+  sentimentChart.setOption({
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { name: string; value: number }) => `${params.name}: ${(params.value * 100).toFixed(1)}%`,
+    },
+    series: [
+      {
+        name: '情感倾向',
+        type: 'pie',
+        radius: ['52%', '78%'],
+        center: ['50%', '50%'],
+        data: [
+          { name: '正向', value: toNumber(sentimentSummary.value?.positiveRatio), itemStyle: { color: '#059669' } },
+          { name: '中性', value: toNumber(sentimentSummary.value?.neutralRatio), itemStyle: { color: '#0284c7' } },
+          { name: '负向', value: toNumber(sentimentSummary.value?.negativeRatio), itemStyle: { color: '#e11d48' } },
+        ],
+        label: { formatter: '{b}' },
+      },
+    ],
+  })
+}
+
 function resizeCharts() {
   rankingChart?.resize()
   genreChart?.resize()
   trendChart?.resize()
   genreTrendChart?.resize()
+  sentimentChart?.resize()
 }
 
 function disposeCharts() {
@@ -250,6 +294,7 @@ function disposeCharts() {
   genreChart?.dispose()
   trendChart?.dispose()
   genreTrendChart?.dispose()
+  sentimentChart?.dispose()
 }
 
 watch(selectedRankType, () => {
@@ -275,7 +320,7 @@ onUnmounted(() => {
           <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">Analytics</p>
           <h2 class="mt-3 text-3xl font-semibold text-slate-900">数据统计分析</h2>
           <p class="mt-4 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
-            当前页面接入后端实时聚合接口，覆盖核心概览、影片排行榜、类型分布和上映趋势；情感分析等待评论与 SnowNLP 任务接入。
+            当前页面接入后端实时聚合接口，覆盖核心概览、影片排行榜、类型分布、上映趋势和基于评论情感字段的整体倾向。
           </p>
         </div>
         <button
@@ -307,6 +352,39 @@ onUnmounted(() => {
         <p class="mt-2 text-xs text-[var(--app-muted)]">{{ card.hint }}</p>
       </article>
     </div>
+
+    <section class="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
+      <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">Sentiment</p>
+            <h3 class="mt-1 text-xl font-semibold text-slate-900">整体情感倾向</h3>
+            <p class="mt-2 text-sm text-[var(--app-muted)]">
+              样本量 {{ formatNumber(sentimentSummary?.totalSampleCount ?? 0) }} 条，来源为审核通过且已完成情感分类的评论。
+            </p>
+          </div>
+          <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+            SnowNLP 字段
+          </span>
+        </div>
+        <div
+          ref="sentimentChartRef"
+          class="mt-5 h-[300px] rounded-2xl bg-white/70"
+        ></div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-3">
+        <article
+          v-for="item in sentimentItems"
+          :key="item.label"
+          class="rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
+        >
+          <span :class="['rounded-full px-3 py-1 text-xs font-semibold', item.tone]">{{ item.label }}</span>
+          <p class="mt-5 text-4xl font-semibold text-slate-950">{{ formatRatio(item.value) }}</p>
+          <p class="mt-2 text-sm text-[var(--app-muted)]">评论情感占比</p>
+        </article>
+      </div>
+    </section>
 
     <div class="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
       <section class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">

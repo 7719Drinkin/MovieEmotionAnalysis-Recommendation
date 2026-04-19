@@ -21,6 +21,14 @@ public final class RedisKeys {
         return "movie:search:" + queryHash;
     }
 
+    public static String movieReviews(Long movieId, String sortType, long pageNo, long pageSize) {
+        return "movie:reviews:" + movieId + ":" + sortType + ":" + pageNo + ":" + pageSize;
+    }
+
+    public static String hotReviews(String scope, int limit) {
+        return "review:hot:" + scope + ":" + limit;
+    }
+
     public static String movieRank(String rankType, String timeRange) {
         return "movie:rank:" + rankType + ":" + timeRange;
     }

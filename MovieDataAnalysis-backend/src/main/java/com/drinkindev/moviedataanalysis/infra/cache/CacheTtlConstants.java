@@ -9,6 +9,7 @@ public final class CacheTtlConstants {
     public static final Duration MOVIE_MEDIA = Duration.ofHours(1);
     public static final Duration DICTIONARY = Duration.ofHours(12);
     public static final Duration SEARCH_RESULT = Duration.ofMinutes(10);
+    public static final Duration REVIEW = Duration.ofMinutes(5);
     public static final Duration RANKING = Duration.ofMinutes(30);
     public static final Duration RECOMMENDATION = Duration.ofMinutes(30);
     public static final Duration ANALYTICS = Duration.ofHours(1);

@@ -1,5 +1,7 @@
 package com.drinkindev.moviedataanalysis.module.analytics.service.impl;
 
+import com.drinkindev.moviedataanalysis.common.enums.ErrorCode;
+import com.drinkindev.moviedataanalysis.common.exception.BusinessException;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
@@ -9,13 +11,18 @@ import com.drinkindev.moviedataanalysis.module.analytics.dto.ReleaseTrendQuery;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.GenreDistributionProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.MovieRankingProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.OverviewMetricsProjection;
+import com.drinkindev.moviedataanalysis.module.analytics.entity.SentimentStatsProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.entity.TrendPointProjection;
 import com.drinkindev.moviedataanalysis.module.analytics.mapper.AnalyticsMapper;
 import com.drinkindev.moviedataanalysis.module.analytics.service.AnalyticsService;
 import com.drinkindev.moviedataanalysis.module.analytics.vo.GenreDistributionVO;
 import com.drinkindev.moviedataanalysis.module.analytics.vo.MovieRankingItemVO;
+import com.drinkindev.moviedataanalysis.module.analytics.vo.MovieSentimentVO;
 import com.drinkindev.moviedataanalysis.module.analytics.vo.OverviewMetricsVO;
+import com.drinkindev.moviedataanalysis.module.analytics.vo.SentimentSummaryVO;
 import com.drinkindev.moviedataanalysis.module.analytics.vo.TrendPointVO;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,6 +39,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     private static final String DEFAULT_RANK_TYPE = "SCORE";
     private static final String DEFAULT_TIME_RANGE = "ALL";
     private static final String DEFAULT_GRANULARITY = "YEAR";
+    private static final int SENTIMENT_KEYWORD_LIMIT = 8;
 
     private final AnalyticsMapper analyticsMapper;
     private final CacheClient cacheClient;
@@ -119,6 +127,47 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         return trends;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public SentimentSummaryVO getSentimentSummary(AnalyticsDateRangeQuery query) {
+        AnalyticsDateRangeQuery normalizedQuery = normalizeDateRange(query);
+        String cacheKey = RedisKeys.analyticsSentimentSummary(dateRangeKey(normalizedQuery));
+        SentimentSummaryVO cached = cacheClient.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        SentimentSummaryVO summary = toSentimentSummaryVO(analyticsMapper.selectSentimentSummary(
+                normalizedQuery.startDate(),
+                normalizedQuery.endDate()));
+        cacheClient.put(cacheKey, summary, CacheTtlConstants.ANALYTICS);
+        return summary;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MovieSentimentVO getMovieSentiment(Long movieId, AnalyticsDateRangeQuery query) {
+        AnalyticsDateRangeQuery normalizedQuery = normalizeDateRange(query);
+        String cacheKey = RedisKeys.analyticsMovieSentiment(movieId, dateRangeKey(normalizedQuery));
+        MovieSentimentVO cached = cacheClient.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        SentimentStatsProjection projection = analyticsMapper.selectMovieSentiment(
+                movieId,
+                normalizedQuery.startDate(),
+                normalizedQuery.endDate());
+        if (projection == null || projection.getMovieId() == null) {
+            throw new BusinessException(ErrorCode.MOVIE_001);
+        }
+        MovieSentimentVO sentiment = toMovieSentimentVO(
+                projection,
+                analyticsMapper.selectMovieSentimentKeywords(movieId, SENTIMENT_KEYWORD_LIMIT));
+        cacheClient.put(cacheKey, sentiment, CacheTtlConstants.ANALYTICS);
+        return sentiment;
+    }
+
     private OverviewMetricsVO toOverviewVO(OverviewMetricsProjection projection) {
         return OverviewMetricsVO.builder()
                 .totalMovies(defaultLong(projection.getTotalMovies()))
@@ -161,6 +210,29 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .metricValue(projection.getMetricValue())
                 .genreId(projection.getGenreId())
                 .genreName(projection.getGenreName())
+                .build();
+    }
+
+    private SentimentSummaryVO toSentimentSummaryVO(SentimentStatsProjection projection) {
+        long total = defaultLong(projection == null ? null : projection.getTotalSampleCount());
+        return SentimentSummaryVO.builder()
+                .positiveRatio(ratio(defaultLong(projection == null ? null : projection.getPositiveCount()), total))
+                .neutralRatio(ratio(defaultLong(projection == null ? null : projection.getNeutralCount()), total))
+                .negativeRatio(ratio(defaultLong(projection == null ? null : projection.getNegativeCount()), total))
+                .totalSampleCount(total)
+                .build();
+    }
+
+    private MovieSentimentVO toMovieSentimentVO(SentimentStatsProjection projection, List<String> keywords) {
+        long total = defaultLong(projection.getTotalSampleCount());
+        return MovieSentimentVO.builder()
+                .movieId(projection.getMovieId())
+                .title(projection.getTitle())
+                .positiveRatio(ratio(defaultLong(projection.getPositiveCount()), total))
+                .neutralRatio(ratio(defaultLong(projection.getNeutralCount()), total))
+                .negativeRatio(ratio(defaultLong(projection.getNegativeCount()), total))
+                .totalSampleCount(total)
+                .keywords(keywords == null ? List.of() : keywords)
                 .build();
     }
 
@@ -231,6 +303,13 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     private Long defaultLong(Long value) {
         return value == null ? 0L : value;
+    }
+
+    private BigDecimal ratio(long count, long total) {
+        if (total <= 0) {
+            return BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.valueOf(count).divide(BigDecimal.valueOf(total), 4, RoundingMode.HALF_UP);
     }
 
     private record TimeWindow(LocalDateTime startAt, LocalDateTime endAt) {
