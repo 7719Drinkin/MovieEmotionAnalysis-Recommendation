@@ -13,3 +13,110 @@ export interface PageResponse<T> {
   totalPages: number
   records: T[]
 }
+
+export interface GenreVO {
+  genreId: number
+  name: string
+  parentId?: number | null
+  sortNo?: number | null
+}
+
+export interface MovieCardVO {
+  movieId: number
+  title: string
+  posterUrl?: string | null
+  releaseYear?: number | null
+  avgScore: string | number
+  genreNames: string[]
+  summary?: string | null
+}
+
+export interface MovieDetailVO extends MovieCardVO {
+  originalTitle?: string | null
+  releaseDate?: string | null
+  runtimeMinutes?: number | null
+  language?: string | null
+  region?: string | null
+  scoreCount: number
+  tagNames: string[]
+  userFavorite: boolean
+  userRated: boolean
+}
+
+export interface MoviePageParams {
+  keyword?: string
+  genreIds?: number
+  yearStart?: number
+  yearEnd?: number
+  scoreMin?: number
+  scoreMax?: number
+  sortBy?: string
+  sortDirection?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface DataSourceVO {
+  sourceId: number
+  sourceName: string
+  sourceType: string
+  baseUrl: string
+  defaultLanguage: string
+  defaultRegion: string
+  status: string
+  updatedAt: string
+}
+
+export interface SourceSyncJobVO {
+  jobId: number
+  jobName: string
+  runId: string
+  sourceName: string
+  status: string
+  progress: number
+  startedAt?: string | null
+  finishedAt?: string | null
+}
+
+export interface JobLogVO {
+  logId: number
+  runId: string
+  traceId: string
+  stepNo?: number | null
+  logLevel: string
+  message: string
+  contextJson?: string | null
+  createdAt: string
+}
+
+export interface SourceSyncJobDetailVO extends SourceSyncJobVO {
+  traceId: string
+  syncMode: string
+  batchSize: number
+  priority: number
+  taskRemark?: string | null
+  successCount: number
+  failedCount: number
+  errorCode?: string | null
+  errorMessage?: string | null
+  createdBy?: number | null
+  logsPreview: JobLogVO[]
+}
+
+export interface JobSubmitVO {
+  jobId: number
+  runId: string
+  status: string
+  traceId: string
+  acceptedAt: string
+  message: string
+}
+
+export interface SourceSyncJobCreateRequest {
+  sourceId: number
+  jobName: string
+  syncMode: string
+  batchSize?: number
+  priority?: number
+  taskRemark?: string
+}
