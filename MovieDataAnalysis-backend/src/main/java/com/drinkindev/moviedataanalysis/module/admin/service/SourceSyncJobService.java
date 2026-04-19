@@ -5,6 +5,7 @@ import com.drinkindev.moviedataanalysis.module.admin.dto.SourceSyncJobCreateRequ
 import com.drinkindev.moviedataanalysis.module.admin.vo.JobSubmitVO;
 import com.drinkindev.moviedataanalysis.module.admin.vo.SourceSyncJobDetailVO;
 import com.drinkindev.moviedataanalysis.module.admin.vo.SourceSyncJobVO;
+import com.drinkindev.moviedataanalysis.module.task.dto.TaskCallbackRequest;
 import com.drinkindev.moviedataanalysis.module.task.vo.JobLogVO;
 
 public interface SourceSyncJobService {
@@ -20,4 +21,6 @@ public interface SourceSyncJobService {
     JobSubmitVO retryJob(Long jobId);
 
     PageResponse<JobLogVO> pageLogs(Long jobId, String runId, Long pageNo, Long pageSize);
+
+    void handleSourceSyncCallback(Long jobId, TaskCallbackRequest request);
 }

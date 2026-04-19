@@ -28,4 +28,15 @@ public interface SourceSyncJobMapper {
             @Param("errorCode") String errorCode,
             @Param("errorMessage") String errorMessage,
             @Param("finishedAt") LocalDateTime finishedAt);
+
+    int updateFromCallback(
+            @Param("id") Long id,
+            @Param("status") String status,
+            @Param("progress") Integer progress,
+            @Param("successCount") Integer successCount,
+            @Param("failedCount") Integer failedCount,
+            @Param("errorCode") String errorCode,
+            @Param("errorMessage") String errorMessage,
+            @Param("startedAt") LocalDateTime startedAt,
+            @Param("finishedAt") LocalDateTime finishedAt);
 }

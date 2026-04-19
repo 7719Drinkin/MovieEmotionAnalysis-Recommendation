@@ -7,10 +7,14 @@ import com.drinkindev.moviedataanalysis.common.page.PageResponse;
 import com.drinkindev.moviedataanalysis.common.util.IdGenerator;
 import com.drinkindev.moviedataanalysis.common.util.RunIdGenerator;
 import com.drinkindev.moviedataanalysis.common.util.TraceIdContext;
+import com.drinkindev.moviedataanalysis.config.properties.PythonEtlProperties;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.DistributedLockService;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
+import com.drinkindev.moviedataanalysis.infra.client.pythonetl.PythonEtlClient;
+import com.drinkindev.moviedataanalysis.infra.client.pythonetl.SourceSyncRunCommand;
+import com.drinkindev.moviedataanalysis.infra.client.pythonetl.SourceSyncStopCommand;
 import com.drinkindev.moviedataanalysis.module.admin.dto.SourceSyncJobCreateRequest;
 import com.drinkindev.moviedataanalysis.module.admin.entity.DataSourceConfigEntity;
 import com.drinkindev.moviedataanalysis.module.admin.entity.SourceSyncJobEntity;
@@ -22,8 +26,10 @@ import com.drinkindev.moviedataanalysis.module.admin.vo.SourceSyncJobDetailVO;
 import com.drinkindev.moviedataanalysis.module.admin.vo.SourceSyncJobVO;
 import com.drinkindev.moviedataanalysis.module.task.entity.TaskJobLogEntity;
 import com.drinkindev.moviedataanalysis.module.task.mapper.TaskJobLogMapper;
+import com.drinkindev.moviedataanalysis.module.task.dto.TaskCallbackRequest;
 import com.drinkindev.moviedataanalysis.module.task.vo.JobLogVO;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -39,11 +45,18 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
     private static final String STATUS_ENABLED = "ENABLED";
     private static final String STATUS_PENDING = "PENDING";
     private static final String STATUS_RUNNING = "RUNNING";
+    private static final String STATUS_SUCCESS = "SUCCESS";
+    private static final String STATUS_FAILED = "FAILED";
     private static final String STATUS_STOPPED = "STOPPED";
     private static final String TASK_TYPE_SOURCE_SYNC = "SOURCE_SYNC";
     private static final String TRIGGER_TYPE_MANUAL = "MANUAL";
     private static final String TRIGGER_TYPE_RETRY = "RETRY";
+    private static final String EVENT_TYPE_ACCEPTED = "ACCEPTED";
+    private static final String EVENT_TYPE_PROGRESS = "PROGRESS";
+    private static final String EVENT_TYPE_LOG = "LOG";
+    private static final String EVENT_TYPE_RESULT = "RESULT";
     private static final String LOG_LEVEL_INFO = "INFO";
+    private static final String LOG_LEVEL_ERROR = "ERROR";
     private static final int DEFAULT_BATCH_SIZE = 100;
     private static final int DEFAULT_PRIORITY = 5;
     private static final int LOG_PREVIEW_SIZE = 10;
@@ -55,6 +68,8 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
     private final RunIdGenerator runIdGenerator;
     private final CacheClient cacheClient;
     private final DistributedLockService distributedLockService;
+    private final PythonEtlClient pythonEtlClient;
+    private final PythonEtlProperties pythonEtlProperties;
 
     @Override
     @Transactional(readOnly = true)
@@ -77,9 +92,10 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
             assertNoActiveSourceJob(source.getId());
             SourceSyncJobEntity job = buildJob(request, source, TRIGGER_TYPE_MANUAL);
             sourceSyncJobMapper.insert(job);
-            insertLog(job, 1, LOG_LEVEL_INFO, "数据同步任务已创建，等待 Python ETL 接入", null);
+            insertLog(job, 1, LOG_LEVEL_INFO, "数据同步任务已创建，准备下发 Python ETL", null);
             putProgress(job, "数据同步任务已受理");
-            return toSubmitVO(job, "数据同步任务已创建，当前处于待执行状态");
+            dispatchRunAfterCommit(job, source);
+            return toSubmitVO(job, "数据同步任务已创建，事务提交后下发 Python ETL");
         });
     }
 
@@ -109,6 +125,7 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
         job.setFinishedAt(finishedAt);
         insertLog(job, 99, LOG_LEVEL_INFO, "管理员手动停止数据同步任务", null);
         putProgress(job, "任务已停止");
+        dispatchStopAfterCommit(job);
     }
 
     @Override
@@ -132,10 +149,11 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
             SourceSyncJobEntity retryJob = buildJob(request, source, TRIGGER_TYPE_RETRY);
             retryJob.setTaskRemark(appendRetryRemark(oldJob, retryJob.getTaskRemark()));
             sourceSyncJobMapper.insert(retryJob);
-            insertLog(retryJob, 1, LOG_LEVEL_INFO, "数据同步重试任务已创建，等待 Python ETL 接入",
+            insertLog(retryJob, 1, LOG_LEVEL_INFO, "数据同步重试任务已创建，准备下发 Python ETL",
                     "{\"retryFromRunId\":\"" + oldJob.getRunId() + "\"}");
             putProgress(retryJob, "数据同步重试任务已受理");
-            return toSubmitVO(retryJob, "重试任务已创建，当前处于待执行状态");
+            dispatchRunAfterCommit(retryJob, source);
+            return toSubmitVO(retryJob, "重试任务已创建，事务提交后下发 Python ETL");
         });
     }
 
@@ -151,6 +169,51 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
                 .map(this::toLogVO)
                 .toList();
         return PageResponse.of(pageRequest.pageNo(), pageRequest.pageSize(), total, records);
+    }
+
+    @Override
+    @Transactional
+    public void handleSourceSyncCallback(Long jobId, TaskCallbackRequest request) {
+        SourceSyncJobEntity job = requireJob(jobId);
+        if (request.runId() == null || !request.runId().equals(job.getRunId())) {
+            throw new BusinessException(ErrorCode.TASK_004);
+        }
+        if (EVENT_TYPE_RESULT.equals(request.eventType()) && isTerminalStatus(job.getStatus())) {
+            throw new BusinessException(ErrorCode.TASK_006);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        String nextStatus = resolveCallbackStatus(job, request);
+        Integer nextProgress = resolveCallbackProgress(job, request, nextStatus);
+        LocalDateTime startedAt = EVENT_TYPE_ACCEPTED.equals(request.eventType()) ? now : null;
+        LocalDateTime finishedAt = EVENT_TYPE_RESULT.equals(request.eventType())
+                ? request.finishedAt() == null ? now : request.finishedAt()
+                : null;
+
+        sourceSyncJobMapper.updateFromCallback(
+                jobId,
+                nextStatus,
+                nextProgress,
+                request.successCount(),
+                request.failedCount(),
+                request.errorCode(),
+                isFailureStatus(nextStatus) ? request.message() : null,
+                startedAt,
+                finishedAt);
+
+        job.setStatus(nextStatus == null ? job.getStatus() : nextStatus);
+        job.setProgress(nextProgress == null ? job.getProgress() : nextProgress);
+        job.setSuccessCount(request.successCount() == null ? job.getSuccessCount() : request.successCount());
+        job.setFailedCount(request.failedCount() == null ? job.getFailedCount() : request.failedCount());
+        job.setErrorCode(request.errorCode());
+        job.setErrorMessage(isFailureStatus(nextStatus) ? request.message() : job.getErrorMessage());
+        job.setStartedAt(startedAt == null ? job.getStartedAt() : startedAt);
+        job.setFinishedAt(finishedAt);
+
+        if (shouldInsertCallbackLog(request)) {
+            insertLog(job, request.stepNo(), resolveLogLevel(request), resolveLogMessage(request), resolveLogContext(request));
+        }
+        putProgress(job, resolveLogMessage(request));
     }
 
     private SourceSyncJobEntity buildJob(SourceSyncJobCreateRequest request, DataSourceConfigEntity source,
@@ -203,6 +266,66 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
         }
     }
 
+    private void dispatchRunAfterCommit(SourceSyncJobEntity job, DataSourceConfigEntity source) {
+        runAfterCommit(() -> {
+            try {
+                pythonEtlClient.runSourceSyncJob(new SourceSyncRunCommand(
+                        job.getId(),
+                        job.getRunId(),
+                        job.getTraceId(),
+                        pythonEtlProperties.getCallbackPathPrefix() + "/source-sync-jobs/" + job.getId(),
+                        buildSourceSyncPayload(job, source)));
+                insertLog(job, 2, LOG_LEVEL_INFO, "数据同步任务已下发 Python ETL", null);
+            } catch (BusinessException exception) {
+                markDispatchFailed(job);
+            }
+        });
+    }
+
+    private void dispatchStopAfterCommit(SourceSyncJobEntity job) {
+        runAfterCommit(() -> {
+            try {
+                pythonEtlClient.stopSourceSyncJob(new SourceSyncStopCommand(job.getId(), job.getRunId(), job.getTraceId()));
+                insertLog(job, 100, LOG_LEVEL_INFO, "停止指令已下发 Python ETL", null);
+            } catch (BusinessException exception) {
+                insertLog(job, 100, LOG_LEVEL_ERROR, "停止指令下发 Python ETL 失败: " + exception.getMessage(), null);
+            }
+        });
+    }
+
+    private Map<String, Object> buildSourceSyncPayload(SourceSyncJobEntity job, DataSourceConfigEntity source) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("sourceId", source.getId());
+        payload.put("sourceName", source.getSourceName());
+        payload.put("sourceType", source.getSourceType());
+        payload.put("baseUrl", source.getBaseUrl());
+        payload.put("defaultLanguage", source.getDefaultLanguage());
+        payload.put("defaultRegion", source.getDefaultRegion());
+        payload.put("syncConfigJson", source.getSyncConfigJson() == null ? "" : source.getSyncConfigJson());
+        payload.put("syncMode", job.getSyncMode());
+        payload.put("jobName", job.getJobName());
+        payload.put("batchSize", job.getBatchSize());
+        payload.put("priority", job.getPriority());
+        return payload;
+    }
+
+    private void markDispatchFailed(SourceSyncJobEntity job) {
+        LocalDateTime finishedAt = LocalDateTime.now();
+        job.setStatus(STATUS_FAILED);
+        job.setErrorCode(ErrorCode.INTEGRATION_002.getCode());
+        job.setErrorMessage(ErrorCode.INTEGRATION_002.getMessage());
+        job.setFinishedAt(finishedAt);
+        sourceSyncJobMapper.updateStatus(
+                job.getId(),
+                STATUS_FAILED,
+                job.getProgress(),
+                ErrorCode.INTEGRATION_002.getCode(),
+                ErrorCode.INTEGRATION_002.getMessage(),
+                finishedAt);
+        insertLog(job, 2, LOG_LEVEL_ERROR, "Python ETL 服务不可用，任务下发失败", null);
+        putProgress(job, "Python ETL 服务不可用，任务下发失败");
+    }
+
     private JobSubmitVO createJobWithLock(DataSourceConfigEntity source, JobCreationAction action) {
         String lockKey = RedisKeys.taskLock(TASK_TYPE_SOURCE_SYNC, String.valueOf(source.getId()));
         String lockValue = TraceIdContext.getTraceId();
@@ -227,6 +350,20 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
             @Override
             public void afterCompletion(int status) {
                 distributedLockService.unlock(lockKey, lockValue);
+            }
+        });
+    }
+
+    private void runAfterCommit(Runnable runnable) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            runnable.run();
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                runnable.run();
             }
         });
     }
@@ -262,6 +399,73 @@ public class SourceSyncJobServiceImpl implements SourceSyncJobService {
             return retryRemark;
         }
         return remark + "; " + retryRemark;
+    }
+
+    private boolean isTerminalStatus(String status) {
+        return STATUS_SUCCESS.equals(status) || STATUS_FAILED.equals(status) || STATUS_STOPPED.equals(status);
+    }
+
+    private boolean isFailureStatus(String status) {
+        return STATUS_FAILED.equals(status);
+    }
+
+    private String resolveCallbackStatus(SourceSyncJobEntity job, TaskCallbackRequest request) {
+        if (EVENT_TYPE_ACCEPTED.equals(request.eventType())) {
+            return STATUS_RUNNING;
+        }
+        if (request.status() == null || request.status().isBlank()) {
+            return EVENT_TYPE_LOG.equals(request.eventType()) ? null : job.getStatus();
+        }
+        return request.status();
+    }
+
+    private Integer resolveCallbackProgress(SourceSyncJobEntity job, TaskCallbackRequest request, String nextStatus) {
+        if (request.progress() != null) {
+            return Math.max(0, Math.min(100, request.progress()));
+        }
+        if (STATUS_SUCCESS.equals(nextStatus)) {
+            return 100;
+        }
+        return job.getProgress();
+    }
+
+    private boolean shouldInsertCallbackLog(TaskCallbackRequest request) {
+        return EVENT_TYPE_LOG.equals(request.eventType())
+                || EVENT_TYPE_RESULT.equals(request.eventType())
+                || request.message() != null && !request.message().isBlank();
+    }
+
+    private String resolveLogLevel(TaskCallbackRequest request) {
+        if (request.logLevel() != null && !request.logLevel().isBlank()) {
+            return request.logLevel();
+        }
+        if (STATUS_FAILED.equals(request.status())) {
+            return LOG_LEVEL_ERROR;
+        }
+        return LOG_LEVEL_INFO;
+    }
+
+    private String resolveLogMessage(TaskCallbackRequest request) {
+        if (request.message() != null && !request.message().isBlank()) {
+            return request.message();
+        }
+        if (request.stepName() != null && !request.stepName().isBlank()) {
+            return request.stepName();
+        }
+        return "任务回调事件: " + request.eventType();
+    }
+
+    private String resolveLogContext(TaskCallbackRequest request) {
+        if (request.resultJson() != null && !request.resultJson().isBlank()) {
+            return request.resultJson();
+        }
+        if (request.qualityReportJson() != null && !request.qualityReportJson().isBlank()) {
+            return request.qualityReportJson();
+        }
+        if (request.metricsJson() != null && !request.metricsJson().isBlank()) {
+            return request.metricsJson();
+        }
+        return request.resourceUsageJson();
     }
 
     private JobSubmitVO toSubmitVO(SourceSyncJobEntity job, String message) {
