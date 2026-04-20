@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClientException;
 public class PythonEtlClientImpl implements PythonEtlClient {
 
     private static final String JOB_TYPE_SOURCE_SYNC = "SOURCE_SYNC";
+    private static final String JOB_TYPE_ETL = "ETL";
 
     private final RestClient restClient;
 
@@ -49,6 +50,29 @@ public class PythonEtlClientImpl implements PythonEtlClient {
                 command.runId(),
                 command.traceId());
         post("/jobs/stop", request, "stop source sync job");
+    }
+
+    @Override
+    public void runEtlJob(EtlRunCommand command) {
+        PythonJobRunRequest request = new PythonJobRunRequest(
+                JOB_TYPE_ETL,
+                command.jobId(),
+                command.runId(),
+                command.traceId(),
+                null,
+                command.callbackUrl(),
+                command.payload());
+        post("/jobs/run", request, "start etl job");
+    }
+
+    @Override
+    public void stopEtlJob(EtlStopCommand command) {
+        PythonJobStopRequest request = new PythonJobStopRequest(
+                JOB_TYPE_ETL,
+                command.jobId(),
+                command.runId(),
+                command.traceId());
+        post("/jobs/stop", request, "stop etl job");
     }
 
     private void post(String path, Object request, String action) {

@@ -23,4 +23,5 @@ test('movie discovery and admin pages are reachable', async ({ page }) => {
   await page.goto('/admin')
   await expect(page.getByRole('heading', { name: 'TMDb 数据源' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '最近同步任务' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'SnowNLP 情感分析' })).toBeVisible()
 })

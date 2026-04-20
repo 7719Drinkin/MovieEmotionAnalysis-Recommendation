@@ -1,6 +1,8 @@
 import { http, unwrapResponse } from '@/api/http'
 import type {
   DataSourceVO,
+  EtlJobCreateRequest,
+  EtlJobVO,
   JobSubmitVO,
   JobLogVO,
   PageResponse,
@@ -17,8 +19,18 @@ export function fetchSourceSyncJobs(): Promise<PageResponse<SourceSyncJobVO>> {
   return unwrapResponse<PageResponse<SourceSyncJobVO>>(http.get('/admin/source-sync-jobs', { params: { pageNo: 1, pageSize: 10 } }))
 }
 
+export function fetchEtlJobs(): Promise<PageResponse<EtlJobVO>> {
+  return unwrapResponse<PageResponse<EtlJobVO>>(
+    http.get('/admin/etl-jobs', { params: { pageNo: 1, pageSize: 10 } }),
+  )
+}
+
 export function createSourceSyncJob(payload: SourceSyncJobCreateRequest): Promise<JobSubmitVO> {
   return unwrapResponse<JobSubmitVO>(http.post('/admin/source-sync-jobs', payload))
+}
+
+export function createEtlJob(payload: EtlJobCreateRequest): Promise<JobSubmitVO> {
+  return unwrapResponse<JobSubmitVO>(http.post('/admin/etl-jobs', payload))
 }
 
 export function fetchSourceSyncJobDetail(jobId: number): Promise<SourceSyncJobDetailVO> {

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { createSourceSyncJob, fetchDataSources, fetchSourceSyncJobs } from '@/api/admin'
-import type { DataSourceVO, SourceSyncJobVO } from '@/types/api'
+import { createEtlJob, createSourceSyncJob, fetchDataSources, fetchEtlJobs, fetchSourceSyncJobs } from '@/api/admin'
+import type { DataSourceVO, EtlJobVO, SourceSyncJobVO } from '@/types/api'
 
 const dataSources = ref<DataSourceVO[]>([])
 const jobs = ref<SourceSyncJobVO[]>([])
+const etlJobs = ref<EtlJobVO[]>([])
 const loading = ref(false)
 const submitting = ref(false)
+const etlSubmitting = ref(false)
 const errorMessage = ref('')
 const actionMessage = ref('')
 
@@ -14,13 +16,37 @@ async function loadAdminData() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const [sourcePage, jobPage] = await Promise.all([fetchDataSources(), fetchSourceSyncJobs()])
+    const [sourcePage, jobPage, etlJobPage] = await Promise.all([fetchDataSources(), fetchSourceSyncJobs(), fetchEtlJobs()])
     dataSources.value = sourcePage.records
     jobs.value = jobPage.records
+    etlJobs.value = etlJobPage.records
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '管理端数据加载失败'
   } finally {
     loading.value = false
+  }
+}
+
+async function submitSentimentJob() {
+  etlSubmitting.value = true
+  actionMessage.value = ''
+  errorMessage.value = ''
+  try {
+    const result = await createEtlJob({
+      jobName: 'SNOWNLP_REVIEW_SENTIMENT',
+      jobType: 'SENTIMENT_ANALYSIS',
+      sourcePath: 'movie_review',
+      targetTable: 'movie_review',
+      runMode: 'MANUAL',
+      batchSize: 200,
+      forceReanalyze: false,
+    })
+    actionMessage.value = `情感分析任务已提交：${result.runId}`
+    await loadAdminData()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '情感分析任务提交失败'
+  } finally {
+    etlSubmitting.value = false
   }
 }
 
@@ -85,6 +111,10 @@ onMounted(() => {
           <div class="rounded-2xl bg-white/8 p-4">
             <p class="text-slate-300">最近任务</p>
             <p class="mt-1 text-2xl font-semibold">{{ jobs.length }}</p>
+          </div>
+          <div class="rounded-2xl bg-white/8 p-4">
+            <p class="text-slate-300">ETL 任务</p>
+            <p class="mt-1 text-2xl font-semibold">{{ etlJobs.length }}</p>
           </div>
         </div>
       </div>
@@ -208,6 +238,70 @@ onMounted(() => {
             </p>
             <p class="mt-3 text-xs font-semibold text-[var(--app-accent-strong)]">查看任务详情与日志 →</p>
           </RouterLink>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+      <section class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
+        <div>
+          <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">Sentiment ETL</p>
+          <h3 class="mt-1 text-xl font-semibold text-slate-900">SnowNLP 情感分析</h3>
+          <p class="mt-3 text-sm leading-7 text-[var(--app-muted)]">
+            扫描审核通过且尚未分析的评论，使用 Python ETL + SnowNLP 写回情感标签、分值和模型版本。
+          </p>
+        </div>
+        <button
+          class="mt-5 w-full rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="etlSubmitting"
+          type="button"
+          @click="submitSentimentJob"
+        >
+          {{ etlSubmitting ? '提交中...' : '触发情感分析任务' }}
+        </button>
+      </section>
+
+      <section class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">ETL Jobs</p>
+            <h3 class="mt-1 text-xl font-semibold text-slate-900">最近 ETL 任务</h3>
+          </div>
+          <span class="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-900">
+            手动触发
+          </span>
+        </div>
+
+        <div
+          v-if="etlJobs.length === 0"
+          class="mt-5 rounded-2xl border border-dashed border-sky-300 bg-sky-50/70 p-5 text-sm text-sky-900"
+        >
+          暂无 ETL 任务。可先触发一次 SnowNLP 情感分析。
+        </div>
+
+        <div
+          v-else
+          class="mt-5 space-y-3"
+        >
+          <article
+            v-for="job in etlJobs"
+            :key="job.jobId"
+            class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-4"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h4 class="font-semibold text-slate-900">{{ job.jobName }}</h4>
+                <p class="mt-1 truncate text-xs text-[var(--app-muted)]">{{ job.runId }}</p>
+                <p class="mt-2 text-sm text-[var(--app-muted)]">{{ job.jobType }}</p>
+              </div>
+              <span :class="['rounded-full px-3 py-1 text-xs font-semibold', statusClass(job.status)]">
+                {{ job.status }}
+              </span>
+            </div>
+            <p class="mt-3 text-xs text-[var(--app-muted)]">
+              {{ job.finishedAt || job.startedAt || '等待执行' }}
+            </p>
+          </article>
         </div>
       </section>
     </div>

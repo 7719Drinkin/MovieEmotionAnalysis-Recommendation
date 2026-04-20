@@ -2,6 +2,7 @@ from typing import Any
 import hashlib
 
 from pymysql.connections import Connection
+from pymysql.cursors import DictCursor
 
 from app.config import Settings
 
@@ -260,6 +261,101 @@ class MovieRepository:
             cursor.executemany(tag_sql, tag_rows)
             cursor.executemany(movie_tag_sql, movie_tag_rows)
         return len(tag_rows)
+
+    def select_reviews_for_sentiment(
+            self,
+            connection: Connection,
+            batch_size: int,
+            force_reanalyze: bool,
+            movie_id: int | None = None) -> list[dict[str, Any]]:
+        sql = """
+            SELECT
+                id,
+                movie_id,
+                content
+            FROM movie_review
+            WHERE audit_status = 'APPROVED'
+              AND content IS NOT NULL
+              AND TRIM(content) != ''
+        """
+        params: list[Any] = []
+        if not force_reanalyze:
+            sql += " AND (sentiment_label IS NULL OR sentiment_score IS NULL)"
+        if movie_id is not None:
+            sql += " AND movie_id = %s"
+            params.append(movie_id)
+        sql += " ORDER BY created_at ASC, id ASC LIMIT %s"
+        params.append(batch_size)
+
+        with connection.cursor(DictCursor) as cursor:
+            cursor.execute(sql, params)
+            rows = cursor.fetchall()
+        return list(rows)
+
+    def update_review_sentiments(self, connection: Connection, rows: list[tuple[Any, ...]]) -> int:
+        if not rows:
+            return 0
+
+        sql = """
+            UPDATE movie_review
+            SET sentiment_label = %s,
+                sentiment_score = %s,
+                sentiment_model_name = %s,
+                sentiment_model_version = %s,
+                language_code = COALESCE(language_code, %s),
+                analyzed_at = NOW(),
+                updated_at = NOW()
+            WHERE id = %s
+        """
+        with connection.cursor() as cursor:
+            cursor.executemany(sql, rows)
+        return len(rows)
+
+    def refresh_rating_summary_sentiment_counts(self, connection: Connection, movie_ids: list[int]) -> None:
+        unique_movie_ids = sorted(set(movie_ids))
+        if not unique_movie_ids:
+            return
+
+        placeholders = ", ".join(["%s"] * len(unique_movie_ids))
+        insert_sql = f"""
+            INSERT INTO movie_rating_summary (
+                movie_id,
+                avg_score,
+                score_count,
+                positive_review_count,
+                negative_review_count,
+                updated_at
+            )
+            SELECT
+                id,
+                0.00,
+                0,
+                0,
+                0,
+                NOW()
+            FROM movie
+            WHERE id IN ({placeholders})
+            ON DUPLICATE KEY UPDATE updated_at = updated_at
+        """
+        update_sql = f"""
+            UPDATE movie_rating_summary s
+            INNER JOIN (
+                SELECT
+                    movie_id,
+                    SUM(CASE WHEN sentiment_label = 'POSITIVE' THEN 1 ELSE 0 END) AS positive_count,
+                    SUM(CASE WHEN sentiment_label = 'NEGATIVE' THEN 1 ELSE 0 END) AS negative_count
+                FROM movie_review
+                WHERE audit_status = 'APPROVED'
+                  AND movie_id IN ({placeholders})
+                GROUP BY movie_id
+            ) r ON r.movie_id = s.movie_id
+            SET s.positive_review_count = r.positive_count,
+                s.negative_review_count = r.negative_count,
+                s.updated_at = NOW()
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(insert_sql, unique_movie_ids)
+            cursor.execute(update_sql, unique_movie_ids)
 
     def _build_image_url(self, poster_path: str | None) -> str | None:
         if not poster_path:

@@ -1,6 +1,7 @@
 package com.drinkindev.moviedataanalysis.module.task.controller;
 
 import com.drinkindev.moviedataanalysis.common.api.ApiResponse;
+import com.drinkindev.moviedataanalysis.module.admin.service.EtlJobService;
 import com.drinkindev.moviedataanalysis.module.admin.service.SourceSyncJobService;
 import com.drinkindev.moviedataanalysis.module.task.dto.TaskCallbackRequest;
 import com.drinkindev.moviedataanalysis.module.task.security.TaskCallbackSignatureVerifier;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalTaskCallbackController {
 
     private final SourceSyncJobService sourceSyncJobService;
+    private final EtlJobService etlJobService;
     private final TaskCallbackSignatureVerifier signatureVerifier;
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
@@ -31,6 +33,16 @@ public class InternalTaskCallbackController {
             HttpServletRequest servletRequest) {
         signatureVerifier.verify(servletRequest, rawBody);
         sourceSyncJobService.handleSourceSyncCallback(jobId, parseRequest(rawBody));
+        return ApiResponse.success();
+    }
+
+    @PostMapping("/etl-jobs/{jobId}")
+    public ApiResponse<Void> handleEtlCallback(
+            @PathVariable Long jobId,
+            @RequestBody String rawBody,
+            HttpServletRequest servletRequest) {
+        signatureVerifier.verify(servletRequest, rawBody);
+        etlJobService.handleEtlCallback(jobId, parseRequest(rawBody));
         return ApiResponse.success();
     }
 

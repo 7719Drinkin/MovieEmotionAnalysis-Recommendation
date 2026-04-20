@@ -12,4 +12,8 @@ public class RunIdGenerator {
     public String sourceSyncRunId(long jobId) {
         return "sync-" + FORMATTER.format(LocalDateTime.now()) + "-" + jobId;
     }
+
+    public String etlRunId(long jobId) {
+        return "etl-" + FORMATTER.format(LocalDateTime.now()) + "-" + jobId;
+    }
 }

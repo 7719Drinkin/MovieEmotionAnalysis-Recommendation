@@ -135,6 +135,28 @@ export interface SourceSyncJobCreateRequest {
   taskRemark?: string
 }
 
+export interface EtlJobVO {
+  jobId: number
+  jobName: string
+  runId: string
+  jobType: string
+  status: string
+  startedAt?: string | null
+  finishedAt?: string | null
+}
+
+export interface EtlJobCreateRequest {
+  jobName: string
+  jobType: string
+  sourcePath?: string
+  targetTable?: string
+  etlConfigJson?: string
+  runMode?: string
+  batchSize?: number
+  forceReanalyze?: boolean
+  movieId?: number
+}
+
 export interface AnalyticsDateRangeParams {
   startDate?: string
   endDate?: string

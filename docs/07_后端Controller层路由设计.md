@@ -137,7 +137,7 @@
 | Method | Path | 权限 | 说明 | 主要请求参数 | 主要返回 |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/admin/etl-jobs` | 管理员 | ETL 任务列表 | `status?` `jobType?` `pageNo` `pageSize` | `ApiResponse<PageResponse<EtlJobVO>>` |
-| POST | `/admin/etl-jobs` | 管理员 | 创建 ETL 任务模板 | `EtlJobCreateRequest` | `ApiResponse<IdVO>` |
+| POST | `/admin/etl-jobs` | 管理员 | 创建并实时执行 ETL 任务 | `EtlJobCreateRequest` | `ApiResponse<JobSubmitVO>` |
 | GET | `/admin/etl-jobs/{jobId}` | 管理员 | ETL 任务详情 | `jobId` | `ApiResponse<EtlJobDetailVO>` |
 | POST | `/admin/etl-jobs/{jobId}/run` | 管理员 | 手动执行 ETL | `EtlJobRunRequest` | `ApiResponse<JobSubmitVO>` |
 | POST | `/admin/etl-jobs/{jobId}/retry` | 管理员 | 重跑 ETL | `EtlJobRetryRequest` | `ApiResponse<JobSubmitVO>` |
