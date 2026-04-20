@@ -134,9 +134,10 @@
 
 | 触发动作 | 需要删除的 Key |
 | --- | --- |
-| 新增/修改评分 | `movie:detail:{movieId}` 相关榜单和评分分布缓存 |
-| 新增/修改评论 | `movie:detail:{movieId}` `analytics:sentiment:summary:*` `analytics:sentiment:movie:{movieId}:*` |
-| 评论审核通过/驳回/删除 | 同上 |
+| 新增/修改评分 | `movie:detail:{movieId}` `movie:search:*` `movie:rank:*` `analytics:overview:*` `analytics:genre-distribution:*` |
+| 新增/修改评论 | `movie:reviews:{movieId}:*` `review:hot:*` `analytics:overview:*` `analytics:sentiment:*` `movie:rank:*` |
+| 评论点赞/取消点赞 | `movie:reviews:{movieId}:*` `review:hot:*` `movie:rank:*` |
+| 评论审核通过/驳回/删除 | `movie:reviews:{movieId}:*` `review:hot:*` `analytics:overview:*` `analytics:sentiment:*` |
 
 ### 7.3 推荐相关
 

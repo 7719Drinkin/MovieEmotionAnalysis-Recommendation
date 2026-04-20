@@ -12,7 +12,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
         "com.drinkindev.moviedataanalysis.module.analytics.mapper",
         "com.drinkindev.moviedataanalysis.module.community.mapper",
         "com.drinkindev.moviedataanalysis.module.movie.mapper",
-        "com.drinkindev.moviedataanalysis.module.task.mapper"
+        "com.drinkindev.moviedataanalysis.module.task.mapper",
+        "com.drinkindev.moviedataanalysis.module.user.mapper"
 })
 public class MovieDataAnalysisApplication {
 

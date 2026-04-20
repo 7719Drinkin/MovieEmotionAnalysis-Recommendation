@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.user.mapper.UserAccountMapper">
+
+    <resultMap id="UserAccountProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.user.entity.UserAccountProjection">
+        <id property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="roleCode" column="role_code"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <select id="selectCurrentUser" resultMap="UserAccountProjectionResultMap">
+        SELECT
+            u.id AS user_id,
+            u.username,
+            COALESCE(p.nickname, u.username) AS nickname,
+            p.avatar_url,
+            u.role_code,
+            u.status
+        FROM user_account u
+        LEFT JOIN user_profile p ON p.user_id = u.id
+        WHERE u.id = #{userId}
+        LIMIT 1
+    </select>
+
+    <insert id="insertDevAccount">
+        INSERT IGNORE INTO user_account (
+            id,
+            username,
+            password_hash,
+            email,
+            phone,
+            role_code,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{userId},
+            'dev_user',
+            'DEV_ONLY',
+            NULL,
+            NULL,
+            'USER',
+            'ACTIVE',
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <insert id="insertDevProfile">
+        INSERT IGNORE INTO user_profile (
+            user_id,
+            nickname,
+            avatar_url,
+            bio,
+            gender,
+            birthday,
+            favorite_genres_json,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{userId},
+            '开发用户',
+            NULL,
+            '本地开发期默认用户',
+            NULL,
+            NULL,
+            NULL,
+            NOW(),
+            NOW()
+        )
+    </insert>
+</mapper>

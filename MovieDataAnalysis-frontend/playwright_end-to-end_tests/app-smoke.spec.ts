@@ -18,6 +18,7 @@ test('movie discovery and admin pages are reachable', async ({ page }) => {
 
   await page.goto('/community')
   await expect(page.getByRole('heading', { name: '评分评论与情感分析入口' })).toBeVisible()
+  await expect(page.getByText('评论发布与点赞可在电影详情页完成')).toBeVisible()
   await expect(page.getByRole('heading', { name: '热门评论榜' })).toBeVisible()
 
   await page.goto('/admin')

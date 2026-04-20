@@ -31,5 +31,7 @@ public class ReviewProjection {
 
     private Integer likeCount;
 
+    private Boolean likedByCurrentUser;
+
     private LocalDateTime createdAt;
 }

@@ -6,6 +6,11 @@ export const http = axios.create({
   timeout: 15000,
 })
 
+http.interceptors.request.use((config) => {
+  config.headers.set('X-User-Id', localStorage.getItem('movie-data-dev-user-id') ?? '1')
+  return config
+})
+
 http.interceptors.response.use(
   (response) => response,
   (error) => Promise.reject(error),

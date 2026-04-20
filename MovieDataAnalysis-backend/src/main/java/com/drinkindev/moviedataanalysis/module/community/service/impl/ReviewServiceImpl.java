@@ -1,16 +1,30 @@
 package com.drinkindev.moviedataanalysis.module.community.service.impl;
 
+import com.drinkindev.moviedataanalysis.common.enums.ErrorCode;
+import com.drinkindev.moviedataanalysis.common.exception.BusinessException;
 import com.drinkindev.moviedataanalysis.common.page.PageResponse;
+import com.drinkindev.moviedataanalysis.common.util.IdGenerator;
+import com.drinkindev.moviedataanalysis.common.util.TraceIdContext;
+import com.drinkindev.moviedataanalysis.common.vo.IdVO;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
+import com.drinkindev.moviedataanalysis.module.auth.service.CurrentUserService;
+import com.drinkindev.moviedataanalysis.module.community.dto.RatingUpsertRequest;
+import com.drinkindev.moviedataanalysis.module.community.dto.ReviewCreateRequest;
 import com.drinkindev.moviedataanalysis.module.community.dto.ReviewPageQuery;
+import com.drinkindev.moviedataanalysis.module.community.entity.RatingProjection;
+import com.drinkindev.moviedataanalysis.module.community.entity.ReviewMediaInsertRow;
 import com.drinkindev.moviedataanalysis.module.community.entity.ReviewProjection;
 import com.drinkindev.moviedataanalysis.module.community.mapper.ReviewMapper;
 import com.drinkindev.moviedataanalysis.module.community.service.ReviewService;
+import com.drinkindev.moviedataanalysis.module.community.vo.RatingVO;
 import com.drinkindev.moviedataanalysis.module.community.vo.ReviewVO;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,9 +40,30 @@ public class ReviewServiceImpl implements ReviewService {
     private static final int MAX_HOT_LIMIT = 50;
     private static final String SORT_HOT = "HOT";
     private static final String SORT_LATEST = "LATEST";
+    private static final String REVIEW_STATUS_APPROVED = "APPROVED";
+    private static final String BEHAVIOR_RATE_MOVIE = "RATE_MOVIE";
+    private static final String BEHAVIOR_CREATE_REVIEW = "CREATE_REVIEW";
+    private static final String BEHAVIOR_LIKE_REVIEW = "LIKE_REVIEW";
+    private static final String BEHAVIOR_UNLIKE_REVIEW = "UNLIKE_REVIEW";
+    private static final String TARGET_MOVIE = "MOVIE";
+    private static final String TARGET_REVIEW = "REVIEW";
 
     private final ReviewMapper reviewMapper;
     private final CacheClient cacheClient;
+    private final IdGenerator idGenerator;
+    private final CurrentUserService currentUserService;
+
+    @Override
+    @Transactional
+    public RatingVO upsertRating(Long movieId, RatingUpsertRequest request) {
+        Long userId = currentUserService.requireCurrentUserId();
+        requireOnlineMovie(movieId);
+        BigDecimal score = normalizeScore(request == null ? null : request.score());
+        RatingVO rating = upsertRatingInternal(movieId, userId, score);
+        insertBehaviorLog(userId, BEHAVIOR_RATE_MOVIE, TARGET_MOVIE, movieId, "{\"score\":" + score + "}");
+        evictRatingCaches(movieId);
+        return rating;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -37,21 +72,51 @@ public class ReviewServiceImpl implements ReviewService {
         long pageSize = normalizePageSize(query == null ? null : query.pageSize());
         Long movieId = query == null ? null : query.movieId();
         String sortType = normalizeSortType(query == null ? null : query.sortType());
+        Long currentUserId = currentUserService.currentUserIdOrNull();
         String cacheKey = RedisKeys.movieReviews(movieId, sortType, pageNo, pageSize);
-        PageResponse<ReviewVO> cached = cacheClient.get(cacheKey);
-        if (cached != null) {
-            return cached;
+        if (currentUserId == null) {
+            PageResponse<ReviewVO> cached = cacheClient.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
         }
 
         long total = reviewMapper.countApprovedByMovieId(movieId);
         List<ReviewVO> records = reviewMapper
-                .selectApprovedByMovieId(movieId, sortType, (pageNo - 1) * pageSize, pageSize)
+                .selectApprovedByMovieId(movieId, sortType, currentUserId, (pageNo - 1) * pageSize, pageSize)
                 .stream()
                 .map(this::toVO)
                 .toList();
         PageResponse<ReviewVO> page = PageResponse.of(pageNo, pageSize, total, records);
-        cacheClient.put(cacheKey, page, CacheTtlConstants.REVIEW);
+        if (currentUserId == null) {
+            cacheClient.put(cacheKey, page, CacheTtlConstants.REVIEW);
+        }
         return page;
+    }
+
+    @Override
+    @Transactional
+    public IdVO createReview(Long movieId, ReviewCreateRequest request) {
+        Long userId = currentUserService.requireCurrentUserId();
+        requireOnlineMovie(movieId);
+        String content = normalizeContent(request == null ? null : request.content());
+        BigDecimal score = request == null || request.score() == null ? null : normalizeScore(request.score());
+        Long reviewId = idGenerator.nextId();
+
+        reviewMapper.insertReview(reviewId, movieId, userId, score, content, REVIEW_STATUS_APPROVED);
+        List<ReviewMediaInsertRow> mediaRows = mediaRows(reviewId, request == null ? null : request.imageUrls());
+        if (!mediaRows.isEmpty()) {
+            reviewMapper.insertReviewMedia(mediaRows);
+        }
+        if (score != null) {
+            upsertRatingInternal(movieId, userId, score);
+        }
+        insertBehaviorLog(userId, BEHAVIOR_CREATE_REVIEW, TARGET_MOVIE, movieId, "{\"reviewId\":" + reviewId + "}");
+        evictReviewCaches(movieId);
+        if (score != null) {
+            evictRatingCaches(movieId);
+        }
+        return new IdVO(reviewId);
     }
 
     @Override
@@ -59,18 +124,49 @@ public class ReviewServiceImpl implements ReviewService {
     public List<ReviewVO> listHotReviews(Long movieId, Integer limit) {
         int normalizedLimit = normalizeLimit(limit);
         String scope = movieId == null ? "all" : "movie-" + movieId;
+        Long currentUserId = currentUserService.currentUserIdOrNull();
         String cacheKey = RedisKeys.hotReviews(scope, normalizedLimit);
-        List<ReviewVO> cached = cacheClient.get(cacheKey);
-        if (cached != null) {
-            return cached;
+        if (currentUserId == null) {
+            List<ReviewVO> cached = cacheClient.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
         }
 
-        List<ReviewVO> reviews = reviewMapper.selectHotReviews(movieId, normalizedLimit)
+        List<ReviewVO> reviews = reviewMapper.selectHotReviews(movieId, currentUserId, normalizedLimit)
                 .stream()
                 .map(this::toVO)
                 .toList();
-        cacheClient.put(cacheKey, reviews, CacheTtlConstants.REVIEW);
+        if (currentUserId == null) {
+            cacheClient.put(cacheKey, reviews, CacheTtlConstants.REVIEW);
+        }
         return reviews;
+    }
+
+    @Override
+    @Transactional
+    public void likeReview(Long reviewId) {
+        Long userId = currentUserService.requireCurrentUserId();
+        Long movieId = requireApprovedReview(reviewId);
+        int inserted = reviewMapper.insertReviewLike(idGenerator.nextId(), reviewId, userId);
+        if (inserted > 0) {
+            reviewMapper.incrementReviewLikeCount(reviewId);
+            insertBehaviorLog(userId, BEHAVIOR_LIKE_REVIEW, TARGET_REVIEW, reviewId, null);
+            evictReviewCaches(movieId);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void unlikeReview(Long reviewId) {
+        Long userId = currentUserService.requireCurrentUserId();
+        Long movieId = requireApprovedReview(reviewId);
+        int deleted = reviewMapper.deleteReviewLike(reviewId, userId);
+        if (deleted > 0) {
+            reviewMapper.decrementReviewLikeCount(reviewId);
+            insertBehaviorLog(userId, BEHAVIOR_UNLIKE_REVIEW, TARGET_REVIEW, reviewId, null);
+            evictReviewCaches(movieId);
+        }
     }
 
     private ReviewVO toVO(ReviewProjection projection) {
@@ -86,9 +182,87 @@ public class ReviewServiceImpl implements ReviewService {
                 .score(projection.getScore())
                 .sentimentLabel(projection.getSentimentLabel())
                 .likeCount(projection.getLikeCount() == null ? 0 : projection.getLikeCount())
-                .likedByCurrentUser(false)
+                .likedByCurrentUser(Boolean.TRUE.equals(projection.getLikedByCurrentUser()))
                 .createdAt(projection.getCreatedAt())
                 .build();
+    }
+
+    private RatingVO toRatingVO(RatingProjection projection) {
+        return RatingVO.builder()
+                .ratingId(projection.getRatingId())
+                .movieId(projection.getMovieId())
+                .userId(projection.getUserId())
+                .score(projection.getScore())
+                .createdAt(projection.getCreatedAt())
+                .updatedAt(projection.getUpdatedAt())
+                .build();
+    }
+
+    private RatingVO upsertRatingInternal(Long movieId, Long userId, BigDecimal score) {
+        reviewMapper.upsertRating(idGenerator.nextId(), movieId, userId, score);
+        reviewMapper.ensureRatingSummary(movieId);
+        reviewMapper.refreshRatingSummary(movieId);
+        RatingProjection rating = reviewMapper.selectActiveRating(movieId, userId);
+        if (rating == null) {
+            throw new BusinessException(ErrorCode.SYSTEM_001, "评分写入失败");
+        }
+        return toRatingVO(rating);
+    }
+
+    private void requireOnlineMovie(Long movieId) {
+        if (movieId == null || reviewMapper.countOnlineMovie(movieId) == 0) {
+            throw new BusinessException(ErrorCode.MOVIE_001);
+        }
+    }
+
+    private Long requireApprovedReview(Long reviewId) {
+        if (reviewId == null) {
+            throw new BusinessException(ErrorCode.REVIEW_001);
+        }
+        Long movieId = reviewMapper.selectApprovedReviewMovieId(reviewId);
+        if (movieId == null) {
+            throw new BusinessException(ErrorCode.REVIEW_001);
+        }
+        return movieId;
+    }
+
+    private BigDecimal normalizeScore(BigDecimal score) {
+        if (score == null) {
+            throw new BusinessException(ErrorCode.COMMON_001, "score 不能为空");
+        }
+        if (score.compareTo(BigDecimal.ONE) < 0 || score.compareTo(BigDecimal.TEN) > 0) {
+            throw new BusinessException(ErrorCode.COMMON_001, "score 必须在 1 到 10 之间");
+        }
+        return score.setScale(1, RoundingMode.HALF_UP);
+    }
+
+    private String normalizeContent(String content) {
+        if (content == null || content.isBlank()) {
+            throw new BusinessException(ErrorCode.COMMON_001, "content 不能为空");
+        }
+        String normalized = content.trim();
+        if (normalized.length() > 1000) {
+            throw new BusinessException(ErrorCode.COMMON_001, "content 长度不能超过 1000");
+        }
+        return normalized;
+    }
+
+    private List<ReviewMediaInsertRow> mediaRows(Long reviewId, List<String> imageUrls) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            return List.of();
+        }
+        List<String> normalizedUrls = imageUrls.stream()
+                .map(url -> url == null ? "" : url.trim())
+                .filter(url -> !url.isBlank())
+                .distinct()
+                .toList();
+        return IntStream.range(0, normalizedUrls.size())
+                .mapToObj(index -> new ReviewMediaInsertRow(
+                        idGenerator.nextId(),
+                        reviewId,
+                        normalizedUrls.get(index),
+                        index + 1))
+                .toList();
     }
 
     private List<String> splitImageUrls(String imageUrlsCsv) {
@@ -124,5 +298,37 @@ public class ReviewServiceImpl implements ReviewService {
             return DEFAULT_HOT_LIMIT;
         }
         return Math.min(limit, MAX_HOT_LIMIT);
+    }
+
+    private void insertBehaviorLog(
+            Long userId,
+            String behaviorType,
+            String targetType,
+            Long targetId,
+            String extraJson) {
+        reviewMapper.insertBehaviorLog(
+                idGenerator.nextId(),
+                userId,
+                behaviorType,
+                targetType,
+                targetId,
+                TraceIdContext.getTraceId(),
+                extraJson);
+    }
+
+    private void evictReviewCaches(Long movieId) {
+        cacheClient.deleteAll(cacheClient.keys("movie:reviews:" + movieId + ":*"));
+        cacheClient.deleteAll(cacheClient.keys("review:hot:*"));
+        cacheClient.deleteAll(cacheClient.keys("analytics:overview:*"));
+        cacheClient.deleteAll(cacheClient.keys("analytics:sentiment:*"));
+        cacheClient.deleteAll(cacheClient.keys("movie:rank:*"));
+    }
+
+    private void evictRatingCaches(Long movieId) {
+        cacheClient.delete(RedisKeys.movieDetail(movieId));
+        cacheClient.deleteAll(cacheClient.keys("movie:search:*"));
+        cacheClient.deleteAll(cacheClient.keys("movie:rank:*"));
+        cacheClient.deleteAll(cacheClient.keys("analytics:overview:*"));
+        cacheClient.deleteAll(cacheClient.keys("analytics:genre-distribution:*"));
     }
 }

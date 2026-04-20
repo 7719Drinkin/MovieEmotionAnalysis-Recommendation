@@ -14,6 +14,10 @@ export interface PageResponse<T> {
   records: T[]
 }
 
+export interface IdVO {
+  id: number
+}
+
 export interface GenreVO {
   genreId: number
   name: string
@@ -231,6 +235,25 @@ export interface ReviewVO {
   likeCount: number
   likedByCurrentUser: boolean
   createdAt: string
+}
+
+export interface RatingUpsertRequest {
+  score: number
+}
+
+export interface RatingVO {
+  ratingId: number
+  movieId: number
+  userId: number
+  score: string | number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ReviewCreateRequest {
+  content: string
+  imageUrls?: string[]
+  score?: number
 }
 
 export interface ReviewPageParams {

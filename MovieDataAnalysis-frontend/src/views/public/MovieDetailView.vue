@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { createMovieReview, fetchMovieReviews, likeReview, unlikeReview, upsertMovieRating } from '@/api/community'
 import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia } from '@/api/movie'
-import type { MovieCreditVO, MovieDetailVO, MovieMediaVO } from '@/types/api'
+import type { MovieCreditVO, MovieDetailVO, MovieMediaVO, ReviewVO } from '@/types/api'
 
 const route = useRoute()
 const movie = ref<MovieDetailVO | null>(null)
 const credits = ref<MovieCreditVO[]>([])
 const media = ref<MovieMediaVO | null>(null)
+const reviews = ref<ReviewVO[]>([])
 const loading = ref(false)
+const submittingReview = ref(false)
+const submittingRating = ref(false)
+const likingReviewId = ref<number | null>(null)
 const errorMessage = ref('')
+const actionMessage = ref('')
+const scoreInput = ref(8)
+const reviewContent = ref('')
 
 async function loadMovieDetail() {
   const movieId = Number(route.params.movieId)
@@ -21,14 +29,16 @@ async function loadMovieDetail() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const [detail, creditList, mediaInfo] = await Promise.all([
+    const [detail, creditList, mediaInfo, reviewPage] = await Promise.all([
       fetchMovieDetail(movieId),
       fetchMovieCredits(movieId),
       fetchMovieMedia(movieId),
+      fetchMovieReviews(movieId, { sortType: 'LATEST', pageNo: 1, pageSize: 10 }),
     ])
     movie.value = detail
     credits.value = creditList
     media.value = mediaInfo
+    reviews.value = reviewPage.records
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '电影详情加载失败'
   } finally {
@@ -36,9 +46,97 @@ async function loadMovieDetail() {
   }
 }
 
+async function refreshReviews() {
+  const movieId = Number(route.params.movieId)
+  if (!Number.isFinite(movieId)) {
+    return
+  }
+  const reviewPage = await fetchMovieReviews(movieId, { sortType: 'LATEST', pageNo: 1, pageSize: 10 })
+  reviews.value = reviewPage.records
+}
+
+async function submitRating() {
+  const movieId = Number(route.params.movieId)
+  if (!Number.isFinite(movieId)) {
+    return
+  }
+  submittingRating.value = true
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    await upsertMovieRating(movieId, { score: scoreInput.value })
+    actionMessage.value = '评分已保存，电影评分汇总已刷新。'
+    movie.value = await fetchMovieDetail(movieId)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '评分提交失败'
+  } finally {
+    submittingRating.value = false
+  }
+}
+
+async function submitReview() {
+  const movieId = Number(route.params.movieId)
+  if (!Number.isFinite(movieId)) {
+    return
+  }
+  if (!reviewContent.value.trim()) {
+    errorMessage.value = '评论内容不能为空'
+    return
+  }
+  submittingReview.value = true
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    await createMovieReview(movieId, {
+      content: reviewContent.value.trim(),
+      score: scoreInput.value,
+    })
+    reviewContent.value = ''
+    actionMessage.value = '评论已发布，并会进入下一次情感分析任务的输入范围。'
+    await Promise.all([refreshReviews(), fetchMovieDetail(movieId).then((detail) => { movie.value = detail })])
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '评论发布失败'
+  } finally {
+    submittingReview.value = false
+  }
+}
+
+async function toggleReviewLike(review: ReviewVO) {
+  likingReviewId.value = review.reviewId
+  errorMessage.value = ''
+  try {
+    if (review.likedByCurrentUser) {
+      await unlikeReview(review.reviewId)
+      review.likedByCurrentUser = false
+      review.likeCount = Math.max(0, review.likeCount - 1)
+    } else {
+      await likeReview(review.reviewId)
+      review.likedByCurrentUser = true
+      review.likeCount += 1
+    }
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '点赞操作失败'
+  } finally {
+    likingReviewId.value = null
+  }
+}
+
 function formatScore(score: string | number) {
   const value = Number(score)
   return Number.isFinite(value) ? value.toFixed(1) : '0.0'
+}
+
+function sentimentText(label?: string | null) {
+  if (label === 'POSITIVE') {
+    return '正向'
+  }
+  if (label === 'NEGATIVE') {
+    return '负向'
+  }
+  if (label === 'NEUTRAL') {
+    return '中性'
+  }
+  return '待分析'
 }
 
 onMounted(() => {
@@ -60,6 +158,12 @@ onMounted(() => {
       class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
     >
       {{ errorMessage }}
+    </p>
+    <p
+      v-if="actionMessage"
+      class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+    >
+      {{ actionMessage }}
     </p>
 
     <div
@@ -211,5 +315,118 @@ onMounted(() => {
         </div>
       </div>
     </article>
+
+    <section
+      v-if="movie"
+      class="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]"
+    >
+      <article class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
+        <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">User Voice</p>
+        <h3 class="mt-1 text-xl font-semibold text-slate-900">评分与发表评论</h3>
+        <p class="mt-3 text-sm leading-7 text-[var(--app-muted)]">
+          当前开发期使用请求头 X-User-Id=1 作为默认用户。评论会默认审核通过，供后续 SnowNLP 情感分析任务读取。
+        </p>
+
+        <label class="mt-5 block text-sm font-semibold text-slate-800">
+          我的评分
+          <input
+            v-model.number="scoreInput"
+            class="mt-2 w-full rounded-2xl border border-[var(--app-border)] bg-white px-4 py-3 text-sm outline-none transition focus:border-amber-400"
+            max="10"
+            min="1"
+            step="0.5"
+            type="number"
+          >
+        </label>
+        <button
+          class="mt-3 w-full rounded-2xl border border-slate-900 px-4 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="submittingRating"
+          type="button"
+          @click="submitRating"
+        >
+          {{ submittingRating ? '保存中...' : '仅保存评分' }}
+        </button>
+
+        <label class="mt-5 block text-sm font-semibold text-slate-800">
+          评论内容
+          <textarea
+            v-model="reviewContent"
+            class="mt-2 min-h-36 w-full resize-y rounded-2xl border border-[var(--app-border)] bg-white px-4 py-3 text-sm leading-7 outline-none transition focus:border-amber-400"
+            maxlength="1000"
+            placeholder="写下你对这部电影的看法..."
+          ></textarea>
+        </label>
+        <button
+          class="mt-3 w-full rounded-2xl bg-[var(--app-accent-strong)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="submittingReview"
+          type="button"
+          @click="submitReview"
+        >
+          {{ submittingReview ? '发布中...' : '发布评论并保存评分' }}
+        </button>
+      </article>
+
+      <article class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">Reviews</p>
+            <h3 class="mt-1 text-xl font-semibold text-slate-900">最新评论</h3>
+          </div>
+          <button
+            class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white"
+            type="button"
+            @click="refreshReviews"
+          >
+            刷新
+          </button>
+        </div>
+
+        <div
+          v-if="reviews.length === 0"
+          class="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
+        >
+          暂无评论。发布第一条评论后，可在管理后台触发 SnowNLP 情感分析任务。
+        </div>
+
+        <div
+          v-else
+          class="mt-5 space-y-3"
+        >
+          <section
+            v-for="review in reviews"
+            :key="review.reviewId"
+            class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-4"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate font-semibold text-slate-950">{{ review.nickname }}</p>
+                <p class="mt-1 text-xs text-[var(--app-muted)]">{{ review.createdAt }}</p>
+              </div>
+              <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                {{ sentimentText(review.sentimentLabel) }}
+              </span>
+            </div>
+            <p class="mt-4 text-sm leading-7 text-slate-700">{{ review.content }}</p>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap gap-3 text-xs text-[var(--app-muted)]">
+                <span v-if="review.score">评分 {{ formatScore(review.score) }}</span>
+                <span>{{ review.likeCount }} 赞</span>
+              </div>
+              <button
+                :class="[
+                  'rounded-full px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
+                  review.likedByCurrentUser ? 'bg-slate-950 text-white' : 'bg-amber-100 text-amber-900 hover:bg-amber-200',
+                ]"
+                :disabled="likingReviewId === review.reviewId"
+                type="button"
+                @click="toggleReviewLike(review)"
+              >
+                {{ review.likedByCurrentUser ? '取消点赞' : '点赞' }}
+              </button>
+            </div>
+          </section>
+        </div>
+      </article>
+    </section>
   </section>
 </template>

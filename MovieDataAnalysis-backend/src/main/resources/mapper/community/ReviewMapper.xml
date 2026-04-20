@@ -16,7 +16,17 @@
         <result property="score" column="score"/>
         <result property="sentimentLabel" column="sentiment_label"/>
         <result property="likeCount" column="like_count"/>
+        <result property="likedByCurrentUser" column="liked_by_current_user"/>
         <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <resultMap id="RatingProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.community.entity.RatingProjection">
+        <id property="ratingId" column="rating_id"/>
+        <result property="movieId" column="movie_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="score" column="score"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
     <sql id="ReviewSelectColumns">
@@ -31,6 +41,7 @@
         r.score,
         r.sentiment_label,
         r.like_count,
+        CASE WHEN rl.id IS NULL THEN FALSE ELSE TRUE END AS liked_by_current_user,
         r.created_at
     </sql>
 
@@ -39,7 +50,15 @@
         LEFT JOIN user_profile p ON p.user_id = r.user_id
         LEFT JOIN user_account u ON u.id = r.user_id
         LEFT JOIN review_media rm ON rm.review_id = r.id
+        LEFT JOIN review_like rl ON rl.review_id = r.id AND rl.user_id = #{currentUserId}
     </sql>
+
+    <select id="countOnlineMovie" resultType="long">
+        SELECT COUNT(1)
+        FROM movie
+        WHERE id = #{movieId}
+          AND status = 'ONLINE'
+    </select>
 
     <select id="countApprovedByMovieId" resultType="long">
         SELECT COUNT(1)
@@ -68,6 +87,7 @@
             r.score,
             r.sentiment_label,
             r.like_count,
+            rl.id,
             r.created_at
         <choose>
             <when test="sortType == 'HOT'">
@@ -101,8 +121,197 @@
             r.score,
             r.sentiment_label,
             r.like_count,
+            rl.id,
             r.created_at
         ORDER BY r.like_count DESC, r.created_at DESC, r.id DESC
         LIMIT #{limit}
     </select>
+
+    <select id="selectActiveRating" resultMap="RatingProjectionResultMap">
+        SELECT
+            id AS rating_id,
+            movie_id,
+            user_id,
+            score,
+            created_at,
+            updated_at
+        FROM movie_rating
+        WHERE movie_id = #{movieId}
+          AND user_id = #{userId}
+          AND status = 'ACTIVE'
+        LIMIT 1
+    </select>
+
+    <insert id="upsertRating">
+        INSERT INTO movie_rating (
+            id,
+            movie_id,
+            user_id,
+            score,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{movieId},
+            #{userId},
+            #{score},
+            'ACTIVE',
+            NOW(),
+            NOW()
+        )
+        ON DUPLICATE KEY UPDATE
+            score = VALUES(score),
+            status = 'ACTIVE',
+            updated_at = NOW()
+    </insert>
+
+    <insert id="ensureRatingSummary">
+        INSERT INTO movie_rating_summary (
+            movie_id,
+            avg_score,
+            score_count,
+            positive_review_count,
+            negative_review_count,
+            updated_at
+        )
+        SELECT
+            #{movieId},
+            0.00,
+            0,
+            0,
+            0,
+            NOW()
+        WHERE EXISTS (
+            SELECT 1 FROM movie WHERE id = #{movieId} AND status = 'ONLINE'
+        )
+        ON DUPLICATE KEY UPDATE updated_at = updated_at
+    </insert>
+
+    <update id="refreshRatingSummary">
+        UPDATE movie_rating_summary s
+        LEFT JOIN (
+            SELECT
+                movie_id,
+                AVG(score) AS avg_score,
+                COUNT(1) AS score_count
+            FROM movie_rating
+            WHERE movie_id = #{movieId}
+              AND status = 'ACTIVE'
+            GROUP BY movie_id
+        ) r ON r.movie_id = s.movie_id
+        SET s.avg_score = COALESCE(r.avg_score, 0.00),
+            s.score_count = COALESCE(r.score_count, 0),
+            s.updated_at = NOW()
+        WHERE s.movie_id = #{movieId}
+    </update>
+
+    <insert id="insertReview">
+        INSERT INTO movie_review (
+            id,
+            movie_id,
+            user_id,
+            score,
+            content,
+            audit_status,
+            like_count,
+            reply_count,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{movieId},
+            #{userId},
+            #{score},
+            #{content},
+            #{auditStatus},
+            0,
+            0,
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <insert id="insertReviewMedia">
+        INSERT INTO review_media (
+            id,
+            review_id,
+            media_url,
+            sort_no,
+            created_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (
+                #{row.id},
+                #{row.reviewId},
+                #{row.mediaUrl},
+                #{row.sortNo},
+                NOW()
+            )
+        </foreach>
+    </insert>
+
+    <select id="selectApprovedReviewMovieId" resultType="long">
+        SELECT movie_id
+        FROM movie_review
+        WHERE id = #{reviewId}
+          AND audit_status = 'APPROVED'
+        LIMIT 1
+    </select>
+
+    <insert id="insertReviewLike">
+        INSERT IGNORE INTO review_like (
+            id,
+            review_id,
+            user_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{reviewId},
+            #{userId},
+            NOW()
+        )
+    </insert>
+
+    <delete id="deleteReviewLike">
+        DELETE FROM review_like
+        WHERE review_id = #{reviewId}
+          AND user_id = #{userId}
+    </delete>
+
+    <update id="incrementReviewLikeCount">
+        UPDATE movie_review
+        SET like_count = like_count + 1,
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <update id="decrementReviewLikeCount">
+        UPDATE movie_review
+        SET like_count = GREATEST(like_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <insert id="insertBehaviorLog">
+        INSERT INTO user_behavior_log (
+            id,
+            user_id,
+            behavior_type,
+            target_type,
+            target_id,
+            trace_id,
+            extra_json,
+            created_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            #{behaviorType},
+            #{targetType},
+            #{targetId},
+            #{traceId},
+            #{extraJson},
+            NOW()
+        )
+    </insert>
 </mapper>

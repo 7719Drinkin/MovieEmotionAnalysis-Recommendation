@@ -7,6 +7,7 @@
 - 分页统一使用 `pageNo`、`pageSize`
 - 管理端接口统一挂在 `/admin`
 - Python ETL 内部回调统一挂在 `/internal`
+- 认证模块未完成前，开发期写接口临时使用 `X-User-Id` 请求头表示当前用户；缺省时使用本地开发用户 `1`，正式 JWT 接入后必须替换。
 
 ## 2. 认证与账户路由
 
@@ -16,7 +17,7 @@
 | POST | `/auth/login` | 公开 | 用户登录 | `LoginRequest` | `ApiResponse<LoginResponseVO>` |
 | POST | `/auth/refresh` | 刷新令牌 | 刷新登录态 | `RefreshTokenRequest` | `ApiResponse<TokenPairVO>` |
 | POST | `/auth/logout` | 已登录 | 退出登录 | 无 | `ApiResponse<Void>` |
-| GET | `/auth/me` | 已登录 | 获取当前用户摘要 | 无 | `ApiResponse<AuthUserVO>` |
+| GET | `/auth/me` | 已登录 | 获取当前用户摘要；一期开发期可由 `X-User-Id` 解析 | 无 | `ApiResponse<AuthUserVO>` |
 | PUT | `/users/me/profile` | 已登录 | 更新个人资料 | `UpdateProfileRequest` | `ApiResponse<UserProfileVO>` |
 | PUT | `/users/me/password` | 已登录 | 修改密码 | `ChangePasswordRequest` | `ApiResponse<Void>` |
 | POST | `/users/me/avatar` | 已登录 | 上传头像 | `multipart/form-data` | `ApiResponse<FileUploadVO>` |

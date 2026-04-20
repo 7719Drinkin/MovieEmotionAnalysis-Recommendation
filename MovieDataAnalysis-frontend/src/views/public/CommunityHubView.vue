@@ -67,7 +67,7 @@ onMounted(() => {
           <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">Community</p>
           <h2 class="mt-3 text-3xl font-semibold text-slate-900">评分评论与情感分析入口</h2>
           <p class="mt-4 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
-            当前页面已接入热门评论与整体情感倾向。评论发布、编辑、点赞和审核写操作等待认证模块后继续实现。
+            当前页面已接入热门评论与整体情感倾向。评论发布与点赞可在电影详情页完成，审核模块后续接入管理后台。
           </p>
         </div>
         <button
