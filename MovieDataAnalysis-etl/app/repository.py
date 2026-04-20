@@ -335,7 +335,7 @@ class MovieRepository:
                 NOW()
             FROM movie
             WHERE id IN ({placeholders})
-            ON DUPLICATE KEY UPDATE updated_at = updated_at
+            ON DUPLICATE KEY UPDATE updated_at = NOW()
         """
         update_sql = f"""
             UPDATE movie_rating_summary s
