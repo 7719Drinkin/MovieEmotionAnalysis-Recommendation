@@ -21,10 +21,10 @@ public class CurrentUserServiceImpl implements CurrentUserService {
     private final UserAccountMapper userAccountMapper;
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public Long requireCurrentUserId() {
-        long userId = currentUserContext.currentUserIdOrDevDefault();
-        UserAccountProjection user = loadOrCreateDevUser(userId);
+        long userId = currentUserContext.requireCurrentUserId();
+        UserAccountProjection user = loadUser(userId);
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             throw new BusinessException(ErrorCode.USER_001);
         }
@@ -37,23 +37,13 @@ public class CurrentUserServiceImpl implements CurrentUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public AuthUserVO getCurrentUser() {
-        return toVO(loadOrCreateDevUser(currentUserContext.currentUserIdOrDevDefault()));
+        return toVO(loadUser(currentUserContext.requireCurrentUserId()));
     }
 
-    private UserAccountProjection loadOrCreateDevUser(long userId) {
+    private UserAccountProjection loadUser(long userId) {
         UserAccountProjection user = userAccountMapper.selectCurrentUser(userId);
-        if (user != null) {
-            return user;
-        }
-        if (userId != CurrentUserContext.DEV_USER_ID) {
-            throw new BusinessException(ErrorCode.USER_001);
-        }
-
-        userAccountMapper.insertDevAccount(userId);
-        userAccountMapper.insertDevProfile(userId);
-        user = userAccountMapper.selectCurrentUser(userId);
         if (user == null) {
             throw new BusinessException(ErrorCode.USER_001);
         }

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { createMovieReview, fetchMovieReviews, likeReview, unlikeReview, upsertMovieRating } from '@/api/community'
 import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia } from '@/api/movie'
+import { useAuthStore } from '@/stores/auth'
 import type { MovieCreditVO, MovieDetailVO, MovieMediaVO, ReviewVO } from '@/types/api'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 const movie = ref<MovieDetailVO | null>(null)
 const credits = ref<MovieCreditVO[]>([])
 const media = ref<MovieMediaVO | null>(null)
@@ -56,6 +59,9 @@ async function refreshReviews() {
 }
 
 async function submitRating() {
+  if (!await requireSignedIn()) {
+    return
+  }
   const movieId = Number(route.params.movieId)
   if (!Number.isFinite(movieId)) {
     return
@@ -75,6 +81,9 @@ async function submitRating() {
 }
 
 async function submitReview() {
+  if (!await requireSignedIn()) {
+    return
+  }
   const movieId = Number(route.params.movieId)
   if (!Number.isFinite(movieId)) {
     return
@@ -102,6 +111,9 @@ async function submitReview() {
 }
 
 async function toggleReviewLike(review: ReviewVO) {
+  if (!await requireSignedIn()) {
+    return
+  }
   likingReviewId.value = review.reviewId
   errorMessage.value = ''
   try {
@@ -119,6 +131,16 @@ async function toggleReviewLike(review: ReviewVO) {
   } finally {
     likingReviewId.value = null
   }
+}
+
+async function requireSignedIn() {
+  await authStore.ensureLoaded()
+  if (authStore.isAuthenticated) {
+    return true
+  }
+  actionMessage.value = '请先登录，再进行评分、评论或点赞。'
+  await router.push({ name: 'login', query: { redirect: route.fullPath } })
+  return false
 }
 
 function formatScore(score: string | number) {
@@ -324,8 +346,15 @@ onMounted(() => {
         <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">User Voice</p>
         <h3 class="mt-1 text-xl font-semibold text-slate-900">评分与发表评论</h3>
         <p class="mt-3 text-sm leading-7 text-[var(--app-muted)]">
-          当前开发期使用请求头 X-User-Id=1 作为默认用户。评论会默认审核通过，供后续 SnowNLP 情感分析任务读取。
+          当前版本使用 JWT 登录态识别用户。评论会默认审核通过，供后续 SnowNLP 情感分析任务读取。
         </p>
+        <RouterLink
+          v-if="!authStore.isAuthenticated"
+          class="mt-4 inline-flex rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+          :to="{ name: 'login', query: { redirect: route.fullPath } }"
+        >
+          登录后参与互动
+        </RouterLink>
 
         <label class="mt-5 block text-sm font-semibold text-slate-800">
           我的评分

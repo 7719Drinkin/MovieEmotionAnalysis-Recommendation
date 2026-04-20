@@ -14,6 +14,14 @@
         <result property="status" column="status"/>
     </resultMap>
 
+    <resultMap id="UserAccountAuthProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.user.entity.UserAccountAuthProjection"
+            extends="UserAccountProjectionResultMap">
+        <result property="passwordHash" column="password_hash"/>
+        <result property="email" column="email"/>
+        <result property="phone" column="phone"/>
+    </resultMap>
+
     <select id="selectCurrentUser" resultMap="UserAccountProjectionResultMap">
         SELECT
             u.id AS user_id,
@@ -28,8 +36,39 @@
         LIMIT 1
     </select>
 
-    <insert id="insertDevAccount">
-        INSERT IGNORE INTO user_account (
+    <select id="selectAuthUserByAccount" resultMap="UserAccountAuthProjectionResultMap">
+        SELECT
+            u.id AS user_id,
+            u.username,
+            u.password_hash,
+            u.email,
+            u.phone,
+            COALESCE(p.nickname, u.username) AS nickname,
+            p.avatar_url,
+            u.role_code,
+            u.status
+        FROM user_account u
+        LEFT JOIN user_profile p ON p.user_id = u.id
+        WHERE u.username = #{account}
+           OR u.email = #{account}
+           OR u.phone = #{account}
+        LIMIT 1
+    </select>
+
+    <select id="countByUniqueFields" resultType="long">
+        SELECT COUNT(1)
+        FROM user_account
+        WHERE username = #{username}
+        <if test="email != null and email != ''">
+            OR email = #{email}
+        </if>
+        <if test="phone != null and phone != ''">
+            OR phone = #{phone}
+        </if>
+    </select>
+
+    <insert id="insertAccount">
+        INSERT INTO user_account (
             id,
             username,
             password_hash,
@@ -41,19 +80,19 @@
             updated_at
         ) VALUES (
             #{userId},
-            'dev_user',
-            'DEV_ONLY',
-            NULL,
-            NULL,
-            'USER',
-            'ACTIVE',
+            #{username},
+            #{passwordHash},
+            #{email},
+            #{phone},
+            #{roleCode},
+            #{status},
             NOW(),
             NOW()
         )
     </insert>
 
-    <insert id="insertDevProfile">
-        INSERT IGNORE INTO user_profile (
+    <insert id="insertProfile">
+        INSERT INTO user_profile (
             user_id,
             nickname,
             avatar_url,
@@ -65,9 +104,9 @@
             updated_at
         ) VALUES (
             #{userId},
-            '开发用户',
+            #{nickname},
             NULL,
-            '本地开发期默认用户',
+            NULL,
             NULL,
             NULL,
             NULL,
@@ -75,4 +114,11 @@
             NOW()
         )
     </insert>
+
+    <update id="updateLastLoginAt">
+        UPDATE user_account
+        SET last_login_at = NOW(),
+            updated_at = NOW()
+        WHERE id = #{userId}
+    </update>
 </mapper>

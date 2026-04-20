@@ -40,6 +40,12 @@ springdoc:
     path: /v3/api-docs
 
 app:
+  auth:
+    jwt:
+      issuer: ${JWT_ISSUER:movie-data-analysis}
+      secret: ${JWT_SECRET:movie-data-analysis-dev-secret-change-me-32bytes}
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:2h}
+      refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
   tmdb:
     base-url: ${TMDB_BASE_URL:https://api.themoviedb.org/3}
     image-base-url: ${TMDB_IMAGE_BASE_URL:https://image.tmdb.org/t/p}

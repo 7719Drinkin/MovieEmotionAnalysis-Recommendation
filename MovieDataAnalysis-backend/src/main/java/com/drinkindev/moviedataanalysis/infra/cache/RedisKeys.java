@@ -81,6 +81,10 @@ public final class RedisKeys {
         return "auth:blacklist:" + tokenId;
     }
 
+    public static String authRefresh(String tokenId) {
+        return "auth:refresh:" + tokenId;
+    }
+
     public static String authLoginFail(String account) {
         return "auth:login-fail:" + account;
     }

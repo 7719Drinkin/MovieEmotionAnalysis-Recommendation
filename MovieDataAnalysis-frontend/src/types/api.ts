@@ -18,6 +18,44 @@ export interface IdVO {
   id: number
 }
 
+export interface AuthUserVO {
+  userId: number
+  username: string
+  nickname: string
+  avatarUrl?: string | null
+  roleCode: string
+  status: string
+}
+
+export interface TokenPairVO {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  expiresIn: number
+}
+
+export interface LoginResponseVO {
+  tokenPair: TokenPairVO
+  user: AuthUserVO
+}
+
+export interface RegisterRequest {
+  username: string
+  password: string
+  nickname?: string
+  email?: string
+  phone?: string
+}
+
+export interface LoginRequest {
+  account: string
+  password: string
+}
+
+export interface RefreshTokenRequest {
+  refreshToken: string
+}
+
 export interface GenreVO {
   genreId: number
   name: string

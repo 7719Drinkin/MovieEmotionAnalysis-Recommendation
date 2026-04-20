@@ -1,38 +1,32 @@
 package com.drinkindev.moviedataanalysis.module.auth.support;
 
-import com.drinkindev.moviedataanalysis.common.constant.HttpHeaderConstants;
 import com.drinkindev.moviedataanalysis.common.enums.ErrorCode;
 import com.drinkindev.moviedataanalysis.common.exception.BusinessException;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
-import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
 public class CurrentUserContext {
 
-    public static final long DEV_USER_ID = 1L;
-
-    private final HttpServletRequest servletRequest;
-
-    public Optional<Long> currentUserId() {
-        String headerValue = servletRequest.getHeader(HttpHeaderConstants.USER_ID);
-        if (headerValue == null || headerValue.isBlank()) {
+    public Optional<AuthenticatedUser> currentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
             return Optional.empty();
         }
-        try {
-            long userId = Long.parseLong(headerValue.trim());
-            if (userId < 1) {
-                throw new NumberFormatException("user id must be positive");
-            }
-            return Optional.of(userId);
-        } catch (NumberFormatException exception) {
-            throw new BusinessException(ErrorCode.AUTH_001, "X-User-Id 请求头不合法");
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof AuthenticatedUser user) {
+            return Optional.of(user);
         }
+        return Optional.empty();
     }
 
-    public long currentUserIdOrDevDefault() {
-        return currentUserId().orElse(DEV_USER_ID);
+    public Optional<Long> currentUserId() {
+        return currentUser().map(AuthenticatedUser::userId);
+    }
+
+    public long requireCurrentUserId() {
+        return currentUserId().orElseThrow(() -> new BusinessException(ErrorCode.AUTH_001));
     }
 }

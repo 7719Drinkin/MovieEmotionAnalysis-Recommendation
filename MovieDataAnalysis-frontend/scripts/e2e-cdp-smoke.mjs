@@ -47,6 +47,9 @@ try {
   const context = browser.contexts()[0] ?? await browser.newContext()
   const page = await context.newPage()
 
+  await page.goto(baseUrl, { waitUntil: 'networkidle' })
+  await page.evaluate(() => localStorage.clear())
+
   await page.goto(`${baseUrl}/analytics`, { waitUntil: 'networkidle' })
   await visibleText(page, '数据统计分析')
   await visibleText(page, '总电影数')
@@ -56,7 +59,12 @@ try {
   await visibleText(page, '评分评论与情感分析入口')
   await visibleText(page, '评论发布与点赞可在电影详情页完成')
 
-  await page.goto(`${baseUrl}/admin`, { waitUntil: 'networkidle' })
+  await page.goto(`${baseUrl}/login?redirect=/admin`, { waitUntil: 'networkidle' })
+  await page.getByPlaceholder('用户名 / 邮箱 / 手机号').fill('seed_admin')
+  await page.getByPlaceholder('至少 6 位').fill('admin123456')
+  await page.getByRole('button', { name: '登录' }).click()
+  await page.waitForURL(`${baseUrl}/admin`, { timeout: 15000 })
+  await page.waitForLoadState('networkidle')
   await visibleText(page, 'TMDb 数据源')
   await visibleText(page, 'SnowNLP 情感分析')
 

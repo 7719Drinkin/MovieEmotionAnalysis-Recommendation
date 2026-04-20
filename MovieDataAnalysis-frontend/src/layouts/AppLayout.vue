@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { APP_TITLE, PRIMARY_NAV } from '@/constants/app'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? APP_TITLE)
+const navItems = computed(() => PRIMARY_NAV.filter((item) => item.to !== '/admin' || authStore.isAdmin))
+
+onMounted(() => {
+  void authStore.ensureLoaded()
+})
 </script>
 
 <template>
@@ -35,7 +42,7 @@ const pageTitle = computed(() => (route.meta.title as string | undefined) ?? APP
 
           <nav class="flex flex-wrap items-center gap-2">
             <RouterLink
-              v-for="item in PRIMARY_NAV"
+              v-for="item in navItems"
               :key="item.to"
               :to="item.to"
               class="rounded-full border border-transparent px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-amber-200 hover:bg-white/90 hover:text-[var(--app-accent-strong)]"
@@ -44,6 +51,33 @@ const pageTitle = computed(() => (route.meta.title as string | undefined) ?? APP
               {{ item.label }}
             </RouterLink>
           </nav>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div
+              v-if="authStore.isAuthenticated"
+              class="rounded-2xl border border-amber-200 bg-white/80 px-4 py-2 text-sm text-slate-700"
+            >
+              <span class="font-semibold text-slate-950">{{ authStore.user?.nickname }}</span>
+              <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                {{ authStore.user?.roleCode }}
+              </span>
+            </div>
+            <button
+              v-if="authStore.isAuthenticated"
+              class="rounded-full border border-slate-200 bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white"
+              type="button"
+              @click="authStore.logout()"
+            >
+              退出
+            </button>
+            <RouterLink
+              v-else
+              class="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+              to="/login"
+            >
+              登录
+            </RouterLink>
+          </div>
         </div>
       </header>
 

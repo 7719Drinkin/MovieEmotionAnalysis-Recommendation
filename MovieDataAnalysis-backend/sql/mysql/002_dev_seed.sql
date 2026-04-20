@@ -64,11 +64,12 @@ INSERT INTO user_account (
     created_at,
     updated_at
 ) VALUES
-    (1, 'dev_user', 'DEV_ONLY', NULL, NULL, 'USER', 'ACTIVE', NOW(), NOW(), NOW()),
-    (900000000000000001, 'seed_alice', 'DEV_ONLY', NULL, NULL, 'USER', 'ACTIVE', NOW(), NOW(), NOW()),
-    (900000000000000002, 'seed_bob', 'DEV_ONLY', NULL, NULL, 'USER', 'ACTIVE', NOW(), NOW(), NOW()),
-    (900000000000000003, 'seed_admin', 'DEV_ONLY', NULL, NULL, 'ADMIN', 'ACTIVE', NOW(), NOW(), NOW())
+    (1, 'dev_user', '$2b$10$kmi9LOCWTRWb.zAIKvZL6ucTtmGhUsxhvDOdx2R7JUnXGTjvc7ub.', NULL, NULL, 'USER', 'ACTIVE', NOW(), NOW(), NOW()),
+    (900000000000000001, 'seed_alice', '$2b$10$kmi9LOCWTRWb.zAIKvZL6ucTtmGhUsxhvDOdx2R7JUnXGTjvc7ub.', NULL, NULL, 'USER', 'ACTIVE', NOW(), NOW(), NOW()),
+    (900000000000000002, 'seed_bob', '$2b$10$kmi9LOCWTRWb.zAIKvZL6ucTtmGhUsxhvDOdx2R7JUnXGTjvc7ub.', NULL, NULL, 'USER', 'ACTIVE', NOW(), NOW(), NOW()),
+    (900000000000000003, 'seed_admin', '$2b$10$hjeVD8M3N3ncYqFZi4g3s.l3bvKF0537Wcj9qYr/6XBzWyPhIlhDq', NULL, NULL, 'ADMIN', 'ACTIVE', NOW(), NOW(), NOW())
 ON DUPLICATE KEY UPDATE
+    password_hash = VALUES(password_hash),
     role_code = VALUES(role_code),
     status = VALUES(status),
     last_login_at = VALUES(last_login_at),

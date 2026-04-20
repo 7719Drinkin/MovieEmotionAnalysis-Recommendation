@@ -190,7 +190,8 @@ if (-not $SkipRedisCleanup) {
             "review:*",
             "analytics:*",
             "dict:*",
-            "rec:*"
+            "rec:*",
+            "auth:*"
         ) | ForEach-Object {
             Remove-RedisKeysByPattern -Pattern $_
         }

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearAuthTokens, getStoredAccessToken } from '@/stores/auth-storage'
 import type { ApiResponse } from '@/types/api'
 
 export const http = axios.create({
@@ -7,13 +8,22 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
-  config.headers.set('X-User-Id', localStorage.getItem('movie-data-dev-user-id') ?? '1')
+  const accessToken = getStoredAccessToken()
+  if (accessToken) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`)
+  }
   return config
 })
 
 http.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(error),
+  (error) => {
+    if (error.response?.status === 401) {
+      clearAuthTokens()
+    }
+    const message = error.response?.data?.message
+    return Promise.reject(new Error(typeof message === 'string' ? message : error.message))
+  },
 )
 
 export async function unwrapResponse<T>(request: Promise<{ data: ApiResponse<T> }>): Promise<T> {
