@@ -48,6 +48,12 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { title: '注册' },
       },
       {
+        path: 'me',
+        name: 'user-center',
+        component: () => import('@/views/public/UserCenterView.vue'),
+        meta: { title: '个人中心', requiresAuth: true },
+      },
+      {
         path: 'admin',
         name: 'admin',
         component: () => import('@/views/admin/AdminDashboardView.vue'),

@@ -8,7 +8,13 @@ const route = useRoute()
 const authStore = useAuthStore()
 
 const pageTitle = computed(() => (route.meta.title as string | undefined) ?? APP_TITLE)
-const navItems = computed(() => PRIMARY_NAV.filter((item) => item.to !== '/admin' || authStore.isAdmin))
+const navItems = computed(() => {
+  const visibleItems = PRIMARY_NAV.filter((item) => item.to !== '/admin' || authStore.isAdmin)
+  if (!authStore.isAuthenticated) {
+    return visibleItems
+  }
+  return [...visibleItems, { label: '个人中心', to: '/me' }]
+})
 
 onMounted(() => {
   void authStore.ensureLoaded()
@@ -53,15 +59,16 @@ onMounted(() => {
           </nav>
 
           <div class="flex flex-wrap items-center gap-2">
-            <div
+            <RouterLink
               v-if="authStore.isAuthenticated"
               class="rounded-2xl border border-amber-200 bg-white/80 px-4 py-2 text-sm text-slate-700"
+              to="/me"
             >
               <span class="font-semibold text-slate-950">{{ authStore.user?.nickname }}</span>
               <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                 {{ authStore.user?.roleCode }}
               </span>
-            </div>
+            </RouterLink>
             <button
               v-if="authStore.isAuthenticated"
               class="rounded-full border border-slate-200 bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white"

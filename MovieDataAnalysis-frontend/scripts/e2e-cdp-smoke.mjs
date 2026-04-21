@@ -71,6 +71,11 @@ try {
   await page.goto(`${baseUrl}/admin/reviews`, { waitUntil: 'networkidle' })
   await page.locator('[data-e2e="review-audit-page"]').waitFor({ state: 'visible', timeout: 15000 })
 
+  await page.goto(`${baseUrl}/me`, { waitUntil: 'networkidle' })
+  await page.locator('[data-e2e="user-center-page"]').waitFor({ state: 'visible', timeout: 15000 })
+  await visibleText(page, '个人中心')
+  await visibleText(page, '资料维护')
+
   console.log(`CDP Playwright smoke passed: ${baseUrl}`)
 
   if (closeBrowserAfterRun) {

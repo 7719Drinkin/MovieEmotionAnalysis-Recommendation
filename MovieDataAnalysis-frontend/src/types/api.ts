@@ -56,6 +56,71 @@ export interface RefreshTokenRequest {
   refreshToken: string
 }
 
+export interface UserProfileVO {
+  userId: number
+  username: string
+  nickname: string
+  avatarUrl?: string | null
+  bio?: string | null
+  gender?: string | null
+  birthday?: string | null
+  email?: string | null
+  phone?: string | null
+  roleCode: string
+  status: string
+  favoriteGenres: string[]
+  reviewCount: number
+  ratingCount: number
+  favoriteCount: number
+}
+
+export interface UpdateProfileRequest {
+  nickname: string
+  avatarUrl?: string | null
+  bio?: string | null
+  gender?: string | null
+  birthday?: string | null
+  email?: string | null
+  phone?: string | null
+}
+
+export interface ChangePasswordRequest {
+  oldPassword: string
+  newPassword: string
+  confirmPassword: string
+}
+
+export interface UserReviewVO {
+  reviewId: number
+  movieId: number
+  movieTitle: string
+  posterUrl?: string | null
+  content: string
+  imageUrls: string[]
+  score?: string | number | null
+  sentimentLabel?: string | null
+  likeCount: number
+  auditStatus: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UserRatingVO {
+  ratingId: number
+  movieId: number
+  movieTitle: string
+  posterUrl?: string | null
+  score: string | number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UserReviewPageParams {
+  auditStatus?: string
+  pageNo?: number
+  pageSize?: number
+}
+
 export interface GenreVO {
   genreId: number
   name: string

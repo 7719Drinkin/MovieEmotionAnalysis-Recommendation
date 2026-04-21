@@ -19,6 +19,7 @@
 | POST | `/auth/refresh` | 刷新令牌 | 刷新登录态 | `RefreshTokenRequest` | `ApiResponse<TokenPairVO>` |
 | POST | `/auth/logout` | 已登录 | 退出登录并拉黑当前访问令牌 | `LogoutRequest?` | `ApiResponse<Void>` |
 | GET | `/auth/me` | 已登录 | 获取当前 JWT 用户摘要 | 无 | `ApiResponse<AuthUserVO>` |
+| GET | `/users/me/profile` | 已登录 | 查询个人资料、偏好和个人统计 | 无 | `ApiResponse<UserProfileVO>` |
 | PUT | `/users/me/profile` | 已登录 | 更新个人资料 | `UpdateProfileRequest` | `ApiResponse<UserProfileVO>` |
 | PUT | `/users/me/password` | 已登录 | 修改密码 | `ChangePasswordRequest` | `ApiResponse<Void>` |
 | POST | `/users/me/avatar` | 已登录 | 上传头像 | `multipart/form-data` | `ApiResponse<FileUploadVO>` |
@@ -28,6 +29,8 @@
 
 | Method | Path | 权限 | 说明 | 主要请求参数 | 主要返回 |
 | --- | --- | --- | --- | --- | --- |
+| GET | `/users/me/reviews` | 已登录 | 查询我的评论和审核状态 | `auditStatus?` `pageNo` `pageSize` | `ApiResponse<PageResponse<UserReviewVO>>` |
+| GET | `/users/me/ratings` | 已登录 | 查询我的评分记录 | `pageNo` `pageSize` | `ApiResponse<PageResponse<UserRatingVO>>` |
 | GET | `/users/me/favorites` | 已登录 | 查询我的收藏 | `targetType?` `pageNo` `pageSize` | `ApiResponse<PageResponse<FavoriteItemVO>>` |
 | POST | `/users/me/favorites` | 已登录 | 新增收藏 | `FavoriteCreateRequest` | `ApiResponse<Void>` |
 | DELETE | `/users/me/favorites` | 已登录 | 取消收藏 | `FavoriteDeleteRequest` | `ApiResponse<Void>` |
