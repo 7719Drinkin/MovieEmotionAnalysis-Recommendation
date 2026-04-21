@@ -3,9 +3,10 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createMovieReview, fetchMovieReviews, likeReview, unlikeReview, upsertMovieRating } from '@/api/community'
 import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia } from '@/api/movie'
+import { fetchSimilarMovies, submitRecommendationFeedback } from '@/api/recommendation'
 import { addMyFavorite, deleteMyFavorite } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
-import type { MovieCreditVO, MovieDetailVO, MovieMediaVO, ReviewVO } from '@/types/api'
+import type { MovieCreditVO, MovieDetailVO, MovieMediaVO, RecommendationItemVO, ReviewVO } from '@/types/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +15,7 @@ const movie = ref<MovieDetailVO | null>(null)
 const credits = ref<MovieCreditVO[]>([])
 const media = ref<MovieMediaVO | null>(null)
 const reviews = ref<ReviewVO[]>([])
+const similarMovies = ref<RecommendationItemVO[]>([])
 const loading = ref(false)
 const submittingReview = ref(false)
 const submittingRating = ref(false)
@@ -34,16 +36,18 @@ async function loadMovieDetail() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const [detail, creditList, mediaInfo, reviewPage] = await Promise.all([
+    const [detail, creditList, mediaInfo, reviewPage, similarList] = await Promise.all([
       fetchMovieDetail(movieId),
       fetchMovieCredits(movieId),
       fetchMovieMedia(movieId),
       fetchMovieReviews(movieId, { sortType: 'LATEST', pageNo: 1, pageSize: 10 }),
+      fetchSimilarMovies(movieId, { limit: 6 }),
     ])
     movie.value = detail
     credits.value = creditList
     media.value = mediaInfo
     reviews.value = reviewPage.records
+    similarMovies.value = similarList
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '电影详情加载失败'
   } finally {
@@ -188,6 +192,17 @@ function sentimentText(label?: string | null) {
     return '中性'
   }
   return '待分析'
+}
+
+function reportRecommendationClick(item: RecommendationItemVO) {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+  void submitRecommendationFeedback({
+    recommendationId: item.recommendationId,
+    feedbackType: 'CLICK',
+    targetMovieId: item.movieId,
+  }).catch(() => undefined)
 }
 
 onMounted(() => {
@@ -379,6 +394,55 @@ onMounted(() => {
         </div>
       </div>
     </article>
+
+    <section
+      v-if="movie"
+      class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
+    >
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">Similar Movies</p>
+          <h3 class="mt-1 text-xl font-semibold text-slate-900">相似电影推荐</h3>
+        </div>
+        <span class="text-sm text-[var(--app-muted)]">基于类型、标签和演职员重合度</span>
+      </div>
+
+      <div
+        v-if="similarMovies.length === 0"
+        class="mt-4 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
+      >
+        暂无相似电影结果。补全电影类型、标签或演职员数据后会自动产生。
+      </div>
+
+      <div
+        v-else
+        class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+      >
+        <RouterLink
+          v-for="item in similarMovies"
+          :key="item.movieId"
+          class="grid grid-cols-[80px_1fr] gap-3 rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
+          :to="`/movies/${item.movieId}`"
+          @click="reportRecommendationClick(item)"
+        >
+          <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+            <img
+              v-if="item.posterUrl"
+              :alt="item.title"
+              :src="item.posterUrl"
+              class="h-full w-full object-cover"
+            >
+          </div>
+          <div class="min-w-0">
+            <h4 class="line-clamp-2 font-semibold text-slate-950">{{ item.title }}</h4>
+            <p class="mt-2 text-xs uppercase tracking-[0.2em] text-[var(--app-muted)]">
+              {{ item.releaseYear ?? '未知年份' }}
+            </p>
+            <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ item.reason }}</p>
+          </div>
+        </RouterLink>
+      </div>
+    </section>
 
     <section
       v-if="movie"

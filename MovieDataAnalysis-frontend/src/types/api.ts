@@ -109,6 +109,34 @@ export interface FavoriteItemVO {
   createdAt: string
 }
 
+export interface RecommendationItemVO {
+  recommendationId?: number | null
+  movieId: number
+  title: string
+  posterUrl?: string | null
+  releaseYear?: number | null
+  score: string | number
+  avgScore: string | number
+  genreNames: string[]
+  summary?: string | null
+  reason: string
+}
+
+export interface RecommendationFeedbackRequest {
+  recommendationId?: number | null
+  feedbackType: string
+  targetMovieId?: number | null
+}
+
+export interface RecommendationQueryParams {
+  scene?: string
+  limit?: number
+}
+
+export interface PersonalizedRecommendationParams {
+  limit?: number
+}
+
 export interface UserReviewVO {
   reviewId: number
   movieId: number

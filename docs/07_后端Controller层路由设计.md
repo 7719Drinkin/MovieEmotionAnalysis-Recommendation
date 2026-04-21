@@ -64,6 +64,11 @@
 | GET | `/recommendations/playlists/featured` | 公开 | 推荐电影单 | `scene?` `limit?` | `ApiResponse<List<PlaylistCardVO>>` |
 | POST | `/recommendations/feedback` | 已登录 | 推荐反馈 | `RecommendationFeedbackRequest` | `ApiResponse<Void>` |
 
+一期实现说明：
+- 热门推荐、个性化推荐、相似电影推荐已实现规则推荐第一版，并接入 Redis 缓存。
+- 推荐电影单接口保留路由契约，当前在电影单模块未实现前返回空列表。
+- 推荐反馈写入 `user_behavior_log`，用于后续刷新用户画像和离线推荐特征。
+
 ## 6. 数据分析路由
 
 | Method | Path | 权限 | 说明 | 主要请求参数 | 主要返回 |

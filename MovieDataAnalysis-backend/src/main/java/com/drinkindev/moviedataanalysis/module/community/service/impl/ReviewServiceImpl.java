@@ -61,7 +61,7 @@ public class ReviewServiceImpl implements ReviewService {
         BigDecimal score = normalizeScore(request == null ? null : request.score());
         RatingVO rating = upsertRatingInternal(movieId, userId, score);
         insertBehaviorLog(userId, BEHAVIOR_RATE_MOVIE, TARGET_MOVIE, movieId, "{\"score\":" + score + "}");
-        evictRatingCaches(movieId);
+        evictRatingCaches(movieId, userId);
         return rating;
     }
 
@@ -114,7 +114,7 @@ public class ReviewServiceImpl implements ReviewService {
         insertBehaviorLog(userId, BEHAVIOR_CREATE_REVIEW, TARGET_MOVIE, movieId, "{\"reviewId\":" + reviewId + "}");
         evictReviewCaches(movieId);
         if (score != null) {
-            evictRatingCaches(movieId);
+            evictRatingCaches(movieId, userId);
         }
         return new IdVO(reviewId);
     }
@@ -324,10 +324,14 @@ public class ReviewServiceImpl implements ReviewService {
         cacheClient.deleteAll(cacheClient.keys("movie:rank:*"));
     }
 
-    private void evictRatingCaches(Long movieId) {
+    private void evictRatingCaches(Long movieId, Long userId) {
         cacheClient.delete(RedisKeys.movieDetail(movieId));
         cacheClient.deleteAll(cacheClient.keys("movie:search:*"));
         cacheClient.deleteAll(cacheClient.keys("movie:rank:*"));
+        cacheClient.delete(RedisKeys.recommendationForUser(userId));
+        cacheClient.deleteAll(cacheClient.keys(RedisKeys.recommendationForUser(userId) + ":*"));
+        cacheClient.deleteAll(cacheClient.keys("rec:hot:*"));
+        cacheClient.deleteAll(cacheClient.keys("rec:similar:*"));
         cacheClient.deleteAll(cacheClient.keys("analytics:overview:*"));
         cacheClient.deleteAll(cacheClient.keys("analytics:genre-distribution:*"));
     }

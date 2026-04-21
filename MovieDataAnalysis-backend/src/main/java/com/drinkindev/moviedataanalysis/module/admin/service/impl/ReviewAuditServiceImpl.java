@@ -200,5 +200,6 @@ public class ReviewAuditServiceImpl implements ReviewAuditService {
         cacheClient.deleteAll(cacheClient.keys("analytics:overview:*"));
         cacheClient.deleteAll(cacheClient.keys("analytics:sentiment:*"));
         cacheClient.deleteAll(cacheClient.keys("movie:rank:*"));
+        cacheClient.deleteAll(cacheClient.keys("rec:hot:*"));
     }
 }

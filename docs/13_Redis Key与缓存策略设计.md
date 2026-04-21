@@ -72,9 +72,9 @@
 
 | Key 模式 | 说明 | 建议值结构 | 建议 TTL |
 | --- | --- | --- | --- |
-| `rec:hot:{scene}` | 热门推荐 | 推荐 ID 列表或 `RecommendationItemVO` 列表 | 30 分钟 |
-| `rec:user:{userId}` | 用户个性化推荐 | 推荐 ID 列表或 `RecommendationItemVO` 列表 | 30 分钟 |
-| `rec:similar:{movieId}` | 相似电影推荐 | 推荐 ID 列表或 `RecommendationItemVO` 列表 | 30 分钟 |
+| `rec:hot:{scene}:{limit}` | 热门推荐 | 推荐 ID 列表或 `RecommendationItemVO` 列表 | 30 分钟 |
+| `rec:user:{userId}:{limit}` | 用户个性化推荐 | 推荐 ID 列表或 `RecommendationItemVO` 列表 | 30 分钟 |
+| `rec:similar:{movieId}:{limit}` | 相似电影推荐 | 推荐 ID 列表或 `RecommendationItemVO` 列表 | 30 分钟 |
 
 推荐：
 - Redis 中优先存“ID 列表 + 必要理由摘要”
@@ -143,7 +143,9 @@
 
 | 触发动作 | 需要删除的 Key |
 | --- | --- |
-| 推荐离线任务完成 | `rec:hot:*` `rec:user:{userId}` `rec:similar:{movieId}` `playlist:featured:*` |
+| 推荐离线任务完成 | `rec:hot:*` `rec:user:{userId}:*` `rec:similar:{movieId}:*` `playlist:featured:*` |
+| 用户收藏、评分或推荐反馈变化 | `rec:user:{userId}:*` `rec:hot:*` |
+| 电影评分汇总变化 | `rec:hot:*` `rec:similar:*` |
 | 用户关键行为变更 | `rec:user:{userId}` |
 | 相似度模型重建完成 | `rec:similar:{movieId}` 批量失效 |
 

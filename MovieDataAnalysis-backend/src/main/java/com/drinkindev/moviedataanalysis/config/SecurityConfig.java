@@ -61,7 +61,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/genres",
-                                "/api/v1/analytics/**", "/api/v1/reviews/hot").permitAll()
+                                "/api/v1/analytics/**", "/api/v1/reviews/hot",
+                                "/api/v1/recommendations/hot",
+                                "/api/v1/recommendations/movies/*/similar",
+                                "/api/v1/recommendations/playlists/featured").permitAll()
                         .requestMatchers("/api/v1/internal/task-callbacks/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/**").authenticated()

@@ -49,6 +49,7 @@ try {
 
   await page.goto(baseUrl, { waitUntil: 'networkidle' })
   await page.evaluate(() => localStorage.clear())
+  await visibleText(page, '规则推荐第一版')
 
   await page.goto(`${baseUrl}/analytics`, { waitUntil: 'networkidle' })
   await visibleText(page, '数据统计分析')

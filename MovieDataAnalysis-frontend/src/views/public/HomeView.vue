@@ -1,4 +1,19 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import {
+  fetchHotRecommendations,
+  fetchPersonalizedRecommendations,
+  submitRecommendationFeedback,
+} from '@/api/recommendation'
+import { useAuthStore } from '@/stores/auth'
+import type { RecommendationItemVO } from '@/types/api'
+
+const authStore = useAuthStore()
+const hotRecommendations = ref<RecommendationItemVO[]>([])
+const personalRecommendations = ref<RecommendationItemVO[]>([])
+const recommendationLoading = ref(false)
+const recommendationError = ref('')
+
 const metrics = [
   { label: '主数据来源', value: 'TMDb API', note: '中文参数 zh-CN' },
   { label: '缓存层', value: 'Redis', note: '详情页与推荐结果缓存' },
@@ -11,6 +26,44 @@ const workstreams = [
   'Vue 3 + TypeScript + Tailwind + Element Plus 页面骨架',
   'TMDb 同步、任务协议、错误码与缓存规约',
 ]
+
+async function loadRecommendations() {
+  recommendationLoading.value = true
+  recommendationError.value = ''
+  try {
+    await authStore.ensureLoaded()
+    hotRecommendations.value = await fetchHotRecommendations({ scene: 'HOME', limit: 6 })
+    if (authStore.isAuthenticated) {
+      personalRecommendations.value = await fetchPersonalizedRecommendations({ limit: 6 })
+    } else {
+      personalRecommendations.value = []
+    }
+  } catch (error) {
+    recommendationError.value = error instanceof Error ? error.message : '推荐结果加载失败'
+  } finally {
+    recommendationLoading.value = false
+  }
+}
+
+function formatScore(score: string | number) {
+  const value = Number(score)
+  return Number.isFinite(value) ? value.toFixed(1) : '0.0'
+}
+
+function reportRecommendationClick(movie: RecommendationItemVO) {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+  void submitRecommendationFeedback({
+    recommendationId: movie.recommendationId,
+    feedbackType: 'CLICK',
+    targetMovieId: movie.movieId,
+  }).catch(() => undefined)
+}
+
+onMounted(() => {
+  void loadRecommendations()
+})
 </script>
 
 <template>
@@ -54,5 +107,150 @@ const workstreams = [
         <p class="mt-2 text-sm leading-6 text-[var(--app-muted)]">{{ metric.note }}</p>
       </article>
     </div>
+
+    <section
+      class="rounded-[32px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
+      data-e2e="recommendation-home"
+    >
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-[0.26em] text-[var(--app-muted)]">Recommendation Rules</p>
+          <h2 class="mt-2 text-2xl font-semibold text-slate-950">规则推荐第一版</h2>
+          <p class="mt-3 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
+            当前推荐由评分、评分人数、收藏、评论热度和用户类型偏好实时计算，并写入 Redis 缓存。后续离线任务接入后，接口语义保持不变。
+          </p>
+        </div>
+        <button
+          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="recommendationLoading"
+          type="button"
+          @click="loadRecommendations"
+        >
+          {{ recommendationLoading ? '刷新中...' : '刷新推荐' }}
+        </button>
+      </div>
+
+      <p
+        v-if="recommendationError"
+        class="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      >
+        {{ recommendationError }}
+      </p>
+
+      <div
+        v-if="recommendationLoading"
+        class="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
+      >
+        正在加载推荐结果...
+      </div>
+
+      <div
+        v-else
+        class="mt-5 grid gap-5 xl:grid-cols-2"
+      >
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-slate-900">热门推荐</h3>
+            <RouterLink
+              class="text-sm font-semibold text-[var(--app-accent-strong)]"
+              to="/movies"
+            >
+              浏览更多
+            </RouterLink>
+          </div>
+          <div
+            v-if="hotRecommendations.length === 0"
+            class="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-sm text-[var(--app-muted)]"
+          >
+            暂无推荐结果。请先同步 TMDb 电影数据。
+          </div>
+          <div
+            v-else
+            class="mt-3 space-y-3"
+          >
+            <RouterLink
+              v-for="movie in hotRecommendations"
+              :key="`hot-${movie.movieId}`"
+              class="grid grid-cols-[76px_1fr] gap-3 rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
+              :to="`/movies/${movie.movieId}`"
+              @click="reportRecommendationClick(movie)"
+            >
+              <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+                <img
+                  v-if="movie.posterUrl"
+                  :alt="movie.title"
+                  :src="movie.posterUrl"
+                  class="h-full w-full object-cover"
+                >
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-start justify-between gap-3">
+                  <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
+                  <span class="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
+                    {{ formatScore(movie.avgScore) }}
+                  </span>
+                </div>
+                <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+              </div>
+            </RouterLink>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-slate-900">个性化推荐</h3>
+            <RouterLink
+              v-if="!authStore.isAuthenticated"
+              class="text-sm font-semibold text-[var(--app-accent-strong)]"
+              to="/login"
+            >
+              登录后查看
+            </RouterLink>
+          </div>
+          <div
+            v-if="!authStore.isAuthenticated"
+            class="mt-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm leading-7 text-amber-900"
+          >
+            登录并完成评分、收藏或评论后，系统会根据你的类型偏好生成个人推荐。
+          </div>
+          <div
+            v-else-if="personalRecommendations.length === 0"
+            class="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-sm text-[var(--app-muted)]"
+          >
+            暂无个人推荐结果，继续浏览、评分或收藏电影后会逐步生成。
+          </div>
+          <div
+            v-else
+            class="mt-3 space-y-3"
+          >
+            <RouterLink
+              v-for="movie in personalRecommendations"
+              :key="`personal-${movie.movieId}`"
+              class="grid grid-cols-[76px_1fr] gap-3 rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
+              :to="`/movies/${movie.movieId}`"
+              @click="reportRecommendationClick(movie)"
+            >
+              <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+                <img
+                  v-if="movie.posterUrl"
+                  :alt="movie.title"
+                  :src="movie.posterUrl"
+                  class="h-full w-full object-cover"
+                >
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-start justify-between gap-3">
+                  <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
+                  <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                    {{ formatScore(movie.score) }}
+                  </span>
+                </div>
+                <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+              </div>
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+    </section>
   </section>
 </template>

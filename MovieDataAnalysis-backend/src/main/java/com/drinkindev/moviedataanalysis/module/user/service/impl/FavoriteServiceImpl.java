@@ -149,10 +149,12 @@ public class FavoriteServiceImpl implements FavoriteService {
 
     private void evictCaches(Long userId, String targetType, Long targetId) {
         cacheClient.delete(RedisKeys.recommendationForUser(userId));
+        cacheClient.deleteAll(cacheClient.keys(RedisKeys.recommendationForUser(userId) + ":*"));
         if (TARGET_MOVIE.equals(targetType)) {
             cacheClient.delete(RedisKeys.movieDetail(targetId));
             cacheClient.deleteAll(cacheClient.keys("movie:search:*"));
             cacheClient.deleteAll(cacheClient.keys("movie:rank:*"));
+            cacheClient.deleteAll(cacheClient.keys("rec:hot:*"));
         }
     }
 }

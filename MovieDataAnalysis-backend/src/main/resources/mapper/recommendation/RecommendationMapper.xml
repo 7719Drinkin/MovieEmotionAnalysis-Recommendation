@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.recommendation.mapper.RecommendationMapper">
+
+    <resultMap id="RecommendationCandidateProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.recommendation.entity.RecommendationCandidateProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="posterUrl" column="poster_url"/>
+        <result property="releaseYear" column="release_year"/>
+        <result property="avgScore" column="avg_score"/>
+        <result property="genreNames" column="genre_names"/>
+        <result property="summary" column="summary"/>
+        <result property="recommendationScore" column="recommendation_score"/>
+        <result property="scoreCount" column="score_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="reviewCount" column="review_count"/>
+        <result property="preferenceScore" column="preference_score"/>
+        <result property="genreOverlap" column="genre_overlap"/>
+        <result property="tagOverlap" column="tag_overlap"/>
+        <result property="personOverlap" column="person_overlap"/>
+    </resultMap>
+
+    <sql id="CandidateBaseColumns">
+        m.id AS movie_id,
+        m.title,
+        m.poster_url,
+        m.release_year,
+        COALESCE(s.avg_score, 0) AS avg_score,
+        GROUP_CONCAT(DISTINCT g.name ORDER BY g.sort_no ASC, g.id ASC SEPARATOR ',') AS genre_names,
+        m.summary,
+        COALESCE(s.score_count, 0) AS score_count,
+        COALESCE(f.favorite_count, 0) AS favorite_count,
+        COALESCE(r.review_count, 0) AS review_count
+    </sql>
+
+    <sql id="CandidateJoins">
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        LEFT JOIN (
+            SELECT target_id AS movie_id, COUNT(1) AS favorite_count
+            FROM favorite_record
+            WHERE target_type = 'MOVIE'
+            GROUP BY target_id
+        ) f ON f.movie_id = m.id
+        LEFT JOIN (
+            SELECT movie_id, COUNT(1) AS review_count
+            FROM movie_review
+            WHERE audit_status = 'APPROVED'
+            GROUP BY movie_id
+        ) r ON r.movie_id = m.id
+        LEFT JOIN movie_genre mg_names ON mg_names.movie_id = m.id
+        LEFT JOIN genre g ON g.id = mg_names.genre_id AND g.status = 'ENABLED'
+    </sql>
+
+    <select id="countOnlineMovie" resultType="long">
+        SELECT COUNT(1)
+        FROM movie
+        WHERE id = #{movieId}
+          AND status = 'ONLINE'
+    </select>
+
+    <select id="selectHotCandidates" resultMap="RecommendationCandidateProjectionResultMap">
+        SELECT
+            <include refid="CandidateBaseColumns"/>,
+            CASE
+                WHEN #{scene} = 'HIGH_SCORE' THEN
+                    COALESCE(s.avg_score, 0) * 10
+                    + LN(1 + COALESCE(s.score_count, 0)) * 5
+                WHEN #{scene} = 'LATEST' THEN
+                    COALESCE(m.release_year, 0) / 20
+                    + COALESCE(s.avg_score, 0) * 2
+                    + LN(1 + COALESCE(f.favorite_count, 0)) * 4
+                ELSE
+                    COALESCE(s.avg_score, 0) * 8
+                    + LN(1 + COALESCE(s.score_count, 0)) * 8
+                    + LN(1 + COALESCE(f.favorite_count, 0)) * 6
+                    + LN(1 + COALESCE(r.review_count, 0)) * 5
+            END AS recommendation_score,
+            0 AS preference_score,
+            0 AS genre_overlap,
+            0 AS tag_overlap,
+            0 AS person_overlap
+        FROM movie m
+        <include refid="CandidateJoins"/>
+        WHERE m.status = 'ONLINE'
+        GROUP BY
+            m.id,
+            m.title,
+            m.poster_url,
+            m.release_year,
+            m.summary,
+            s.avg_score,
+            s.score_count,
+            f.favorite_count,
+            r.review_count
+        ORDER BY recommendation_score DESC, m.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPersonalizedCandidates" resultMap="RecommendationCandidateProjectionResultMap">
+        WITH user_genre_weight AS (
+            SELECT
+                mg.genre_id,
+                SUM(ub.weight) AS preference_score
+            FROM (
+                SELECT fr.target_id AS movie_id, 5.0 AS weight
+                FROM favorite_record fr
+                WHERE fr.user_id = #{userId}
+                  AND fr.target_type = 'MOVIE'
+                UNION ALL
+                SELECT mr.movie_id, CASE WHEN mr.score &gt;= 8 THEN mr.score ELSE mr.score / 2 END AS weight
+                FROM movie_rating mr
+                WHERE mr.user_id = #{userId}
+                  AND mr.status = 'ACTIVE'
+                UNION ALL
+                SELECT
+                    bl.target_id AS movie_id,
+                    CASE bl.behavior_type
+                        WHEN 'FAVORITE_MOVIE' THEN 4.0
+                        WHEN 'RATE_MOVIE' THEN 3.0
+                        WHEN 'CREATE_REVIEW' THEN 2.5
+                        WHEN 'RECOMMENDATION_FEEDBACK' THEN 1.5
+                        ELSE 1.0
+                    END AS weight
+                FROM user_behavior_log bl
+                WHERE bl.user_id = #{userId}
+                  AND bl.target_type = 'MOVIE'
+                  AND bl.target_id IS NOT NULL
+                  AND bl.created_at &gt;= DATE_SUB(NOW(), INTERVAL 180 DAY)
+            ) ub
+            INNER JOIN movie m_source ON m_source.id = ub.movie_id AND m_source.status = 'ONLINE'
+            INNER JOIN movie_genre mg ON mg.movie_id = ub.movie_id
+            GROUP BY mg.genre_id
+        ),
+        candidate_preference AS (
+            SELECT
+                mg_match.movie_id,
+                SUM(ugw.preference_score) AS preference_score
+            FROM movie_genre mg_match
+            INNER JOIN user_genre_weight ugw ON ugw.genre_id = mg_match.genre_id
+            GROUP BY mg_match.movie_id
+        )
+        SELECT
+            <include refid="CandidateBaseColumns"/>,
+            cp.preference_score
+                + COALESCE(s.avg_score, 0) * 5
+                + LN(1 + COALESCE(s.score_count, 0)) * 3
+                + LN(1 + COALESCE(f.favorite_count, 0)) * 3 AS recommendation_score,
+            cp.preference_score AS preference_score,
+            0 AS genre_overlap,
+            0 AS tag_overlap,
+            0 AS person_overlap
+        FROM movie m
+        INNER JOIN candidate_preference cp ON cp.movie_id = m.id
+        <include refid="CandidateJoins"/>
+        WHERE m.status = 'ONLINE'
+          AND NOT EXISTS (
+              SELECT 1
+              FROM favorite_record fr_seen
+              WHERE fr_seen.user_id = #{userId}
+                AND fr_seen.target_type = 'MOVIE'
+                AND fr_seen.target_id = m.id
+          )
+          AND NOT EXISTS (
+              SELECT 1
+              FROM movie_rating mr_seen
+              WHERE mr_seen.user_id = #{userId}
+                AND mr_seen.movie_id = m.id
+                AND mr_seen.status = 'ACTIVE'
+          )
+        GROUP BY
+            m.id,
+            m.title,
+            m.poster_url,
+            m.release_year,
+            m.summary,
+            s.avg_score,
+            s.score_count,
+            f.favorite_count,
+            r.review_count,
+            cp.preference_score
+        ORDER BY recommendation_score DESC, m.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectSimilarCandidates" resultMap="RecommendationCandidateProjectionResultMap">
+        SELECT
+            <include refid="CandidateBaseColumns"/>,
+            COALESCE(sim.genre_overlap, 0) * 20
+                + COALESCE(sim.tag_overlap, 0) * 10
+                + COALESCE(sim.person_overlap, 0) * 8
+                + COALESCE(s.avg_score, 0) * 4
+                + LN(1 + COALESCE(s.score_count, 0)) * 3 AS recommendation_score,
+            0 AS preference_score,
+            COALESCE(sim.genre_overlap, 0) AS genre_overlap,
+            COALESCE(sim.tag_overlap, 0) AS tag_overlap,
+            COALESCE(sim.person_overlap, 0) AS person_overlap
+        FROM movie m
+        INNER JOIN (
+            SELECT
+                candidate.movie_id,
+                SUM(candidate.genre_overlap) AS genre_overlap,
+                SUM(candidate.tag_overlap) AS tag_overlap,
+                SUM(candidate.person_overlap) AS person_overlap
+            FROM (
+                SELECT mg2.movie_id, COUNT(DISTINCT mg2.genre_id) AS genre_overlap, 0 AS tag_overlap, 0 AS person_overlap
+                FROM movie_genre mg1
+                INNER JOIN movie_genre mg2 ON mg2.genre_id = mg1.genre_id
+                WHERE mg1.movie_id = #{movieId}
+                  AND mg2.movie_id != #{movieId}
+                GROUP BY mg2.movie_id
+                UNION ALL
+                SELECT mt2.movie_id, 0 AS genre_overlap, COUNT(DISTINCT mt2.tag_id) AS tag_overlap, 0 AS person_overlap
+                FROM movie_tag mt1
+                INNER JOIN movie_tag mt2 ON mt2.tag_id = mt1.tag_id
+                WHERE mt1.movie_id = #{movieId}
+                  AND mt2.movie_id != #{movieId}
+                GROUP BY mt2.movie_id
+                UNION ALL
+                SELECT mp2.movie_id, 0 AS genre_overlap, 0 AS tag_overlap, COUNT(DISTINCT mp2.person_id) AS person_overlap
+                FROM movie_person mp1
+                INNER JOIN movie_person mp2 ON mp2.person_id = mp1.person_id
+                WHERE mp1.movie_id = #{movieId}
+                  AND mp2.movie_id != #{movieId}
+                GROUP BY mp2.movie_id
+            ) candidate
+            GROUP BY candidate.movie_id
+        ) sim ON sim.movie_id = m.id
+        <include refid="CandidateJoins"/>
+        WHERE m.status = 'ONLINE'
+        GROUP BY
+            m.id,
+            m.title,
+            m.poster_url,
+            m.release_year,
+            m.summary,
+            s.avg_score,
+            s.score_count,
+            f.favorite_count,
+            r.review_count,
+            sim.genre_overlap,
+            sim.tag_overlap,
+            sim.person_overlap
+        ORDER BY recommendation_score DESC, m.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insertBehaviorLog">
+        INSERT INTO user_behavior_log (
+            id,
+            user_id,
+            behavior_type,
+            target_type,
+            target_id,
+            trace_id,
+            extra_json,
+            created_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            #{behaviorType},
+            #{targetType},
+            #{targetId},
+            #{traceId},
+            #{extraJson},
+            NOW()
+        )
+    </insert>
+</mapper>
