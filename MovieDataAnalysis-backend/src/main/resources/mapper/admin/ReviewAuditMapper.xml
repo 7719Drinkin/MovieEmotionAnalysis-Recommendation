@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.ReviewAuditMapper">
+
+    <resultMap id="ReviewAuditProjectionResultMap" type="com.drinkindev.moviedataanalysis.module.admin.entity.ReviewAuditProjection">
+        <id property="reviewId" column="review_id"/>
+        <result property="movieId" column="movie_id"/>
+        <result property="movieTitle" column="movie_title"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="content" column="content"/>
+        <result property="imageUrlsCsv" column="image_urls_csv"/>
+        <result property="score" column="score"/>
+        <result property="sentimentLabel" column="sentiment_label"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="ReviewAuditSelectColumns">
+        r.id AS review_id,
+        r.movie_id,
+        m.title AS movie_title,
+        r.user_id,
+        u.username,
+        COALESCE(p.nickname, u.username, CONCAT('用户', r.user_id)) AS nickname,
+        p.avatar_url,
+        r.content,
+        GROUP_CONCAT(rm.media_url ORDER BY rm.sort_no ASC, rm.id ASC SEPARATOR ',') AS image_urls_csv,
+        r.score,
+        r.sentiment_label,
+        r.like_count,
+        r.audit_status,
+        r.created_at,
+        r.updated_at
+    </sql>
+
+    <sql id="ReviewAuditJoins">
+        INNER JOIN movie m ON m.id = r.movie_id
+        LEFT JOIN user_account u ON u.id = r.user_id
+        LEFT JOIN user_profile p ON p.user_id = r.user_id
+        LEFT JOIN review_media rm ON rm.review_id = r.id
+    </sql>
+
+    <sql id="ReviewAuditWhere">
+        <where>
+            <if test="auditStatus != null and auditStatus != ''">
+                AND r.audit_status = #{auditStatus}
+            </if>
+            <if test="movieId != null">
+                AND r.movie_id = #{movieId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    r.content LIKE CONCAT('%', #{keyword}, '%')
+                    OR m.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                    OR p.nickname LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM movie_review r
+        INNER JOIN movie m ON m.id = r.movie_id
+        LEFT JOIN user_account u ON u.id = r.user_id
+        LEFT JOIN user_profile p ON p.user_id = r.user_id
+        <include refid="ReviewAuditWhere"/>
+    </select>
+
+    <select id="selectPage" resultMap="ReviewAuditProjectionResultMap">
+        SELECT
+        <include refid="ReviewAuditSelectColumns"/>
+        FROM movie_review r
+        <include refid="ReviewAuditJoins"/>
+        <include refid="ReviewAuditWhere"/>
+        GROUP BY
+            r.id,
+            r.movie_id,
+            m.title,
+            r.user_id,
+            u.username,
+            p.nickname,
+            p.avatar_url,
+            r.content,
+            r.score,
+            r.sentiment_label,
+            r.like_count,
+            r.audit_status,
+            r.created_at,
+            r.updated_at
+        ORDER BY
+            CASE r.audit_status
+                WHEN 'PENDING' THEN 0
+                WHEN 'REJECTED' THEN 1
+                WHEN 'APPROVED' THEN 2
+                ELSE 3
+            END,
+            r.created_at DESC,
+            r.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectById" resultMap="ReviewAuditProjectionResultMap">
+        SELECT
+        <include refid="ReviewAuditSelectColumns"/>
+        FROM movie_review r
+        <include refid="ReviewAuditJoins"/>
+        WHERE r.id = #{reviewId}
+        GROUP BY
+            r.id,
+            r.movie_id,
+            m.title,
+            r.user_id,
+            u.username,
+            p.nickname,
+            p.avatar_url,
+            r.content,
+            r.score,
+            r.sentiment_label,
+            r.like_count,
+            r.audit_status,
+            r.created_at,
+            r.updated_at
+        LIMIT 1
+    </select>
+
+    <update id="updateAuditStatus">
+        UPDATE movie_review
+        SET audit_status = #{auditStatus},
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <update id="refreshRatingSummarySentimentCounts">
+        UPDATE movie_rating_summary s
+        LEFT JOIN (
+            SELECT
+                movie_id,
+                SUM(CASE WHEN sentiment_label = 'POSITIVE' THEN 1 ELSE 0 END) AS positive_count,
+                SUM(CASE WHEN sentiment_label = 'NEGATIVE' THEN 1 ELSE 0 END) AS negative_count
+            FROM movie_review
+            WHERE movie_id = #{movieId}
+              AND audit_status = 'APPROVED'
+            GROUP BY movie_id
+        ) r ON r.movie_id = s.movie_id
+        SET s.positive_review_count = COALESCE(r.positive_count, 0),
+            s.negative_review_count = COALESCE(r.negative_count, 0),
+            s.updated_at = NOW()
+        WHERE s.movie_id = #{movieId}
+    </update>
+
+    <insert id="insertAuditLog">
+        INSERT INTO audit_log (
+            id,
+            operator_user_id,
+            operator_role,
+            action_type,
+            target_type,
+            target_id,
+            before_json,
+            after_json,
+            trace_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{operatorUserId},
+            #{operatorRole},
+            #{actionType},
+            #{targetType},
+            #{targetId},
+            #{beforeJson},
+            #{afterJson},
+            #{traceId},
+            NOW()
+        )
+    </insert>
+</mapper>

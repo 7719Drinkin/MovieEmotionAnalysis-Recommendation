@@ -68,6 +68,9 @@ try {
   await visibleText(page, 'TMDb 数据源')
   await visibleText(page, 'SnowNLP 情感分析')
 
+  await page.goto(`${baseUrl}/admin/reviews`, { waitUntil: 'networkidle' })
+  await page.locator('[data-e2e="review-audit-page"]').waitFor({ state: 'visible', timeout: 15000 })
+
   console.log(`CDP Playwright smoke passed: ${baseUrl}`)
 
   if (closeBrowserAfterRun) {

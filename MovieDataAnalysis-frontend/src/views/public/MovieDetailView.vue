@@ -101,7 +101,7 @@ async function submitReview() {
       score: scoreInput.value,
     })
     reviewContent.value = ''
-    actionMessage.value = '评论已发布，并会进入下一次情感分析任务的输入范围。'
+    actionMessage.value = '评论已提交，审核通过后会出现在评论列表，并进入后续情感分析范围。'
     await Promise.all([refreshReviews(), fetchMovieDetail(movieId).then((detail) => { movie.value = detail })])
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '评论发布失败'

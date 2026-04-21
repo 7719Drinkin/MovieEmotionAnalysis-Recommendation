@@ -1,11 +1,14 @@
 import { http, unwrapResponse } from '@/api/http'
 import type {
+  AuditActionRequest,
   DataSourceVO,
   EtlJobCreateRequest,
   EtlJobVO,
   JobSubmitVO,
   JobLogVO,
   PageResponse,
+  ReviewAuditPageParams,
+  ReviewAuditVO,
   SourceSyncJobCreateRequest,
   SourceSyncJobDetailVO,
   SourceSyncJobVO,
@@ -49,4 +52,22 @@ export function stopSourceSyncJob(jobId: number): Promise<void> {
 
 export function retrySourceSyncJob(jobId: number): Promise<JobSubmitVO> {
   return unwrapResponse<JobSubmitVO>(http.post(`/admin/source-sync-jobs/${jobId}/retry`))
+}
+
+export function fetchReviewAudits(params: ReviewAuditPageParams = {}): Promise<PageResponse<ReviewAuditVO>> {
+  return unwrapResponse<PageResponse<ReviewAuditVO>>(
+    http.get('/admin/reviews', { params: { pageNo: 1, pageSize: 10, ...params } }),
+  )
+}
+
+export function approveReview(reviewId: number, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/reviews/${reviewId}/approve`, payload))
+}
+
+export function rejectReview(reviewId: number, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/reviews/${reviewId}/reject`, payload))
+}
+
+export function deleteReview(reviewId: number, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/admin/reviews/${reviewId}`, { data: payload }))
 }

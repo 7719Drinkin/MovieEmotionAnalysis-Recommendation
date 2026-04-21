@@ -27,11 +27,15 @@ public class CacheClient {
     }
 
     public void put(String key, Object value, Duration ttl) {
-        if (ttl == null) {
-            redisTemplate.opsForValue().set(key, value);
-            return;
+        try {
+            if (ttl == null) {
+                redisTemplate.opsForValue().set(key, value);
+                return;
+            }
+            redisTemplate.opsForValue().set(key, value, ttl);
+        } catch (RuntimeException exception) {
+            log.warn("Redis cache write failed, key={}", key, exception);
         }
-        redisTemplate.opsForValue().set(key, value, ttl);
     }
 
     public boolean putIfAbsent(String key, Object value, Duration ttl) {

@@ -304,3 +304,33 @@ export interface HotReviewParams {
   movieId?: number
   limit?: number
 }
+
+export interface ReviewAuditVO {
+  reviewId: number
+  movieId: number
+  movieTitle: string
+  userId: number
+  username?: string | null
+  nickname: string
+  avatarUrl?: string | null
+  content: string
+  imageUrls: string[]
+  score?: string | number | null
+  sentimentLabel?: string | null
+  likeCount: number
+  auditStatus: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ReviewAuditPageParams {
+  auditStatus?: string
+  keyword?: string
+  movieId?: number
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface AuditActionRequest {
+  auditRemark?: string
+}

@@ -40,7 +40,7 @@ public class ReviewServiceImpl implements ReviewService {
     private static final int MAX_HOT_LIMIT = 50;
     private static final String SORT_HOT = "HOT";
     private static final String SORT_LATEST = "LATEST";
-    private static final String REVIEW_STATUS_APPROVED = "APPROVED";
+    private static final String REVIEW_STATUS_PENDING = "PENDING";
     private static final String BEHAVIOR_RATE_MOVIE = "RATE_MOVIE";
     private static final String BEHAVIOR_CREATE_REVIEW = "CREATE_REVIEW";
     private static final String BEHAVIOR_LIKE_REVIEW = "LIKE_REVIEW";
@@ -103,7 +103,7 @@ public class ReviewServiceImpl implements ReviewService {
         BigDecimal score = request == null || request.score() == null ? null : normalizeScore(request.score());
         Long reviewId = idGenerator.nextId();
 
-        reviewMapper.insertReview(reviewId, movieId, userId, score, content, REVIEW_STATUS_APPROVED);
+        reviewMapper.insertReview(reviewId, movieId, userId, score, content, REVIEW_STATUS_PENDING);
         List<ReviewMediaInsertRow> mediaRows = mediaRows(reviewId, request == null ? null : request.imageUrls());
         if (!mediaRows.isEmpty()) {
             reviewMapper.insertReviewMedia(mediaRows);

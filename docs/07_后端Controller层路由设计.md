@@ -179,7 +179,7 @@
 | GET | `/admin/reviews` | 管理员 | 评论审核列表 | `ReviewAuditPageQuery` | `ApiResponse<PageResponse<ReviewAuditVO>>` |
 | POST | `/admin/reviews/{reviewId}/approve` | 管理员 | 审核通过评论 | `AuditActionRequest` | `ApiResponse<Void>` |
 | POST | `/admin/reviews/{reviewId}/reject` | 管理员 | 驳回评论 | `AuditActionRequest` | `ApiResponse<Void>` |
-| DELETE | `/admin/reviews/{reviewId}` | 管理员 | 删除评论 | `reviewId` | `ApiResponse<Void>` |
+| DELETE | `/admin/reviews/{reviewId}` | 管理员 | 删除评论 | `AuditActionRequest?` | `ApiResponse<Void>` |
 | GET | `/admin/topics` | 管理员 | 话题审核列表 | `TopicAuditPageQuery` | `ApiResponse<PageResponse<TopicAuditVO>>` |
 | POST | `/admin/topics/{topicId}/approve` | 管理员 | 审核通过话题 | `AuditActionRequest` | `ApiResponse<Void>` |
 | POST | `/admin/topics/{topicId}/reject` | 管理员 | 驳回话题 | `AuditActionRequest` | `ApiResponse<Void>` |
@@ -229,7 +229,7 @@
 - `AdminMovieController`
 - `AdminGenreController`
 - `AdminTagController`
-- `AdminReviewAuditController`
+- `ReviewAuditAdminController`
 - `AdminTopicAuditController`
 - `AdminModelController`
 - `InternalTaskCallbackController`

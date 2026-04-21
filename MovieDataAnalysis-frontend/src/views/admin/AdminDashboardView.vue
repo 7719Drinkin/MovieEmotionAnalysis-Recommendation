@@ -99,6 +99,13 @@ onMounted(() => {
         <p class="mt-4 max-w-2xl text-sm leading-7 text-[var(--app-muted)]">
           当前页面读取 `/admin/data-sources` 与 `/admin/source-sync-jobs`，并可手动提交 TMDb 同步任务。
         </p>
+        <RouterLink
+          class="mt-5 inline-flex rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+          data-e2e="review-audit-entry"
+          to="/admin/reviews"
+        >
+          进入评论审核
+        </RouterLink>
       </div>
 
       <div class="rounded-[28px] border border-[var(--app-border)] bg-slate-900 p-6 text-white shadow-[0_20px_80px_rgba(15,23,42,0.28)]">
