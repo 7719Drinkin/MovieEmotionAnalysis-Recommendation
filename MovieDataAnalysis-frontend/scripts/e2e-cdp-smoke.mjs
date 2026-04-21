@@ -75,6 +75,7 @@ try {
   await page.locator('[data-e2e="user-center-page"]').waitFor({ state: 'visible', timeout: 15000 })
   await visibleText(page, '个人中心')
   await visibleText(page, '资料维护')
+  await visibleText(page, '我的收藏')
 
   console.log(`CDP Playwright smoke passed: ${baseUrl}`)
 

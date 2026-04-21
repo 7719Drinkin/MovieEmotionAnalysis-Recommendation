@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { changeMyPassword, fetchMyProfile, fetchMyRatings, fetchMyReviews, updateMyProfile } from '@/api/user'
+import { changeMyPassword, fetchMyFavorites, fetchMyProfile, fetchMyRatings, fetchMyReviews, updateMyProfile } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
-import type { PageResponse, UserProfileVO, UserRatingVO, UserReviewVO } from '@/types/api'
+import type { FavoriteItemVO, PageResponse, UserProfileVO, UserRatingVO, UserReviewVO } from '@/types/api'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -19,6 +19,13 @@ const reviews = ref<PageResponse<UserReviewVO>>({
 const ratings = ref<PageResponse<UserRatingVO>>({
   pageNo: 1,
   pageSize: 5,
+  total: 0,
+  totalPages: 0,
+  records: [],
+})
+const favorites = ref<PageResponse<FavoriteItemVO>>({
+  pageNo: 1,
+  pageSize: 6,
   total: 0,
   totalPages: 0,
   records: [],
@@ -57,15 +64,17 @@ async function loadAll() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const [profileResponse, reviewResponse, ratingResponse] = await Promise.all([
+    const [profileResponse, reviewResponse, ratingResponse, favoriteResponse] = await Promise.all([
       fetchMyProfile(),
       fetchMyReviews({ auditStatus: reviewStatus.value || undefined, pageNo: 1, pageSize: reviews.value.pageSize }),
       fetchMyRatings(1, ratings.value.pageSize),
+      fetchMyFavorites({ pageNo: 1, pageSize: favorites.value.pageSize }),
     ])
     profile.value = profileResponse
     fillProfileForm(profileResponse)
     reviews.value = reviewResponse
     ratings.value = ratingResponse
+    favorites.value = favoriteResponse
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '个人中心数据加载失败'
   } finally {
@@ -92,6 +101,15 @@ async function loadRatings(targetPage = 1) {
     ratings.value = await fetchMyRatings(targetPage, ratings.value.pageSize)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '我的评分加载失败'
+  }
+}
+
+async function loadFavorites(targetPage = 1) {
+  errorMessage.value = ''
+  try {
+    favorites.value = await fetchMyFavorites({ pageNo: targetPage, pageSize: favorites.value.pageSize })
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '我的收藏加载失败'
   }
 }
 
@@ -516,6 +534,64 @@ onMounted(() => {
                 :disabled="ratings.pageNo >= ratings.totalPages"
                 type="button"
                 @click="loadRatings(ratings.pageNo + 1)"
+              >
+                下一页
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="rounded-[30px] border border-[var(--app-border)] bg-[var(--app-surface)] p-6">
+          <p class="text-xs font-semibold uppercase tracking-[0.28em] text-[var(--app-muted)]">My Favorites</p>
+          <h3 class="mt-2 text-2xl font-semibold text-slate-950">我的收藏</h3>
+
+          <div
+            v-if="favorites.records.length === 0"
+            class="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
+          >
+            暂无收藏记录。进入电影详情页可以收藏电影。
+          </div>
+          <div
+            v-else
+            class="mt-5 grid gap-3 sm:grid-cols-2"
+          >
+            <RouterLink
+              v-for="favorite in favorites.records"
+              :key="favorite.favoriteId"
+              class="group overflow-hidden rounded-2xl border border-[var(--app-border)] bg-white/75 transition hover:-translate-y-0.5 hover:bg-white"
+              :to="`/movies/${favorite.targetId}`"
+            >
+              <div class="h-36 bg-slate-200">
+                <img
+                  v-if="favorite.coverUrl"
+                  :alt="favorite.title"
+                  class="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                  :src="favorite.coverUrl"
+                >
+              </div>
+              <div class="p-4">
+                <p class="text-base font-semibold text-slate-950">{{ favorite.title }}</p>
+                <p class="mt-2 text-xs text-[var(--app-muted)]">收藏于 {{ formatDate(favorite.createdAt) }}</p>
+              </div>
+            </RouterLink>
+          </div>
+
+          <div class="mt-5 flex justify-between text-sm text-[var(--app-muted)]">
+            <span>第 {{ favorites.pageNo }} / {{ favorites.totalPages || 1 }} 页，共 {{ favorites.total }} 条</span>
+            <div class="flex gap-2">
+              <button
+                class="rounded-xl border border-[var(--app-border)] bg-white px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-50"
+                :disabled="favorites.pageNo <= 1"
+                type="button"
+                @click="loadFavorites(favorites.pageNo - 1)"
+              >
+                上一页
+              </button>
+              <button
+                class="rounded-xl border border-[var(--app-border)] bg-white px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-50"
+                :disabled="favorites.pageNo >= favorites.totalPages"
+                type="button"
+                @click="loadFavorites(favorites.pageNo + 1)"
               >
                 下一页
               </button>

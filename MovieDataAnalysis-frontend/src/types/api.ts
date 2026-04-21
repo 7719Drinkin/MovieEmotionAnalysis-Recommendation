@@ -90,6 +90,25 @@ export interface ChangePasswordRequest {
   confirmPassword: string
 }
 
+export interface FavoriteCreateRequest {
+  targetType: string
+  targetId: number
+}
+
+export interface FavoriteDeleteRequest {
+  targetType: string
+  targetId: number
+}
+
+export interface FavoriteItemVO {
+  favoriteId: number
+  targetType: string
+  targetId: number
+  title: string
+  coverUrl?: string | null
+  createdAt: string
+}
+
 export interface UserReviewVO {
   reviewId: number
   movieId: number
@@ -117,6 +136,12 @@ export interface UserRatingVO {
 
 export interface UserReviewPageParams {
   auditStatus?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface FavoritePageParams {
+  targetType?: string
   pageNo?: number
   pageSize?: number
 }

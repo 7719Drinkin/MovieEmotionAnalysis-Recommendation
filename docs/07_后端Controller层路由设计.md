@@ -35,6 +35,8 @@
 | POST | `/users/me/favorites` | 已登录 | 新增收藏 | `FavoriteCreateRequest` | `ApiResponse<Void>` |
 | DELETE | `/users/me/favorites` | 已登录 | 取消收藏 | `FavoriteDeleteRequest` | `ApiResponse<Void>` |
 
+说明：当前第一版已实现 `targetType=MOVIE`，电影单和话题收藏会在对应模块落地后复用同一张 `favorite_record` 表扩展。
+
 ## 4. 电影与电影单路由
 
 | Method | Path | 权限 | 说明 | 主要请求参数 | 主要返回 |

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.user.mapper.FavoriteMapper">
+
+    <resultMap id="FavoriteItemProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.user.entity.FavoriteItemProjection">
+        <id property="favoriteId" column="favorite_id"/>
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="title" column="title"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="countOnlineMovie" resultType="long">
+        SELECT COUNT(1)
+        FROM movie
+        WHERE id = #{movieId}
+          AND status = 'ONLINE'
+    </select>
+
+    <sql id="FavoriteWhere">
+        f.user_id = #{userId}
+        AND f.target_type = 'MOVIE'
+        <if test="targetType != null and targetType != ''">
+            AND f.target_type = #{targetType}
+        </if>
+    </sql>
+
+    <select id="countFavorites" resultType="long">
+        SELECT COUNT(1)
+        FROM favorite_record f
+        INNER JOIN movie m ON f.target_type = 'MOVIE'
+            AND m.id = f.target_id
+            AND m.status = 'ONLINE'
+        WHERE
+        <include refid="FavoriteWhere"/>
+    </select>
+
+    <select id="selectFavorites" resultMap="FavoriteItemProjectionResultMap">
+        SELECT
+            f.id AS favorite_id,
+            f.target_type,
+            f.target_id,
+            m.title,
+            m.poster_url AS cover_url,
+            f.created_at
+        FROM favorite_record f
+        INNER JOIN movie m ON f.target_type = 'MOVIE'
+            AND m.id = f.target_id
+            AND m.status = 'ONLINE'
+        WHERE
+        <include refid="FavoriteWhere"/>
+        ORDER BY f.created_at DESC, f.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countUserFavorite" resultType="long">
+        SELECT COUNT(1)
+        FROM favorite_record
+        WHERE user_id = #{userId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+    </select>
+
+    <insert id="insertFavorite">
+        INSERT INTO favorite_record (
+            id,
+            user_id,
+            target_type,
+            target_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            #{targetType},
+            #{targetId},
+            NOW()
+        )
+        ON DUPLICATE KEY UPDATE
+            created_at = created_at
+    </insert>
+
+    <delete id="deleteFavorite">
+        DELETE FROM favorite_record
+        WHERE user_id = #{userId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+    </delete>
+
+    <select id="selectTopMovieGenreIds" resultType="long">
+        SELECT mg.genre_id
+        FROM favorite_record f
+        INNER JOIN movie m ON m.id = f.target_id
+            AND m.status = 'ONLINE'
+        INNER JOIN movie_genre mg ON mg.movie_id = m.id
+        WHERE f.user_id = #{userId}
+          AND f.target_type = 'MOVIE'
+        GROUP BY mg.genre_id
+        ORDER BY COUNT(1) DESC, MAX(f.created_at) DESC, mg.genre_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateFavoriteGenres">
+        UPDATE user_profile
+        SET favorite_genres_json = #{favoriteGenresJson},
+            updated_at = NOW()
+        WHERE user_id = #{userId}
+    </update>
+
+    <insert id="insertBehaviorLog">
+        INSERT INTO user_behavior_log (
+            id,
+            user_id,
+            behavior_type,
+            target_type,
+            target_id,
+            trace_id,
+            extra_json,
+            created_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            #{behaviorType},
+            #{targetType},
+            #{targetId},
+            #{traceId},
+            #{extraJson},
+            NOW()
+        )
+    </insert>
+</mapper>

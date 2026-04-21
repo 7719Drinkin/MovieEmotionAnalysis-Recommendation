@@ -7,6 +7,7 @@ import com.drinkindev.moviedataanalysis.common.page.PageResponse;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
+import com.drinkindev.moviedataanalysis.module.auth.support.CurrentUserContext;
 import com.drinkindev.moviedataanalysis.module.movie.dto.MoviePageQuery;
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieCardProjection;
 import com.drinkindev.moviedataanalysis.module.movie.entity.MovieCreditProjection;
@@ -36,6 +37,7 @@ public class MovieServiceImpl implements MovieService {
 
     private final MovieMapper movieMapper;
     private final CacheClient cacheClient;
+    private final CurrentUserContext currentUserContext;
 
     @Override
     @Transactional(readOnly = true)
@@ -70,18 +72,27 @@ public class MovieServiceImpl implements MovieService {
     @Override
     @Transactional(readOnly = true)
     public MovieDetailVO getMovieDetail(Long movieId) {
+        Long currentUserId = currentUserContext.currentUserId().orElse(null);
         String cacheKey = RedisKeys.movieDetail(movieId);
-        MovieDetailVO cached = cacheClient.get(cacheKey);
-        if (cached != null) {
-            return cached;
+        if (currentUserId == null) {
+            MovieDetailVO cached = cacheClient.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
         }
 
         MovieDetailProjection projection = movieMapper.selectDetailById(movieId);
         if (projection == null) {
             throw new BusinessException(ErrorCode.MOVIE_001);
         }
-        MovieDetailVO detail = toDetailVO(projection, listCreditVOs(movieId));
-        cacheClient.put(cacheKey, detail, CacheTtlConstants.MOVIE_DETAIL);
+        MovieDetailVO detail = toDetailVO(
+                projection,
+                listCreditVOs(movieId),
+                currentUserId != null && movieMapper.countUserFavorite(currentUserId, movieId) > 0,
+                currentUserId != null && movieMapper.countUserActiveRating(currentUserId, movieId) > 0);
+        if (currentUserId == null) {
+            cacheClient.put(cacheKey, detail, CacheTtlConstants.MOVIE_DETAIL);
+        }
         return detail;
     }
 
@@ -132,7 +143,11 @@ public class MovieServiceImpl implements MovieService {
                 .build();
     }
 
-    private MovieDetailVO toDetailVO(MovieDetailProjection projection, List<MovieCreditVO> credits) {
+    private MovieDetailVO toDetailVO(
+            MovieDetailProjection projection,
+            List<MovieCreditVO> credits,
+            boolean userFavorite,
+            boolean userRated) {
         return MovieDetailVO.builder()
                 .movieId(projection.getMovieId())
                 .title(projection.getTitle())
@@ -148,8 +163,8 @@ public class MovieServiceImpl implements MovieService {
                 .genreNames(splitNames(projection.getGenreNames()))
                 .tagNames(splitNames(projection.getTagNames()))
                 .credits(credits)
-                .userFavorite(false)
-                .userRated(false)
+                .userFavorite(userFavorite)
+                .userRated(userRated)
                 .build();
     }
 

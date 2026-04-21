@@ -1,6 +1,10 @@
 import { http, unwrapResponse } from '@/api/http'
 import type {
   ChangePasswordRequest,
+  FavoriteCreateRequest,
+  FavoriteDeleteRequest,
+  FavoriteItemVO,
+  FavoritePageParams,
   PageResponse,
   UpdateProfileRequest,
   UserProfileVO,
@@ -31,4 +35,18 @@ export function fetchMyRatings(pageNo = 1, pageSize = 5): Promise<PageResponse<U
   return unwrapResponse<PageResponse<UserRatingVO>>(
     http.get('/users/me/ratings', { params: { pageNo, pageSize } }),
   )
+}
+
+export function fetchMyFavorites(params: FavoritePageParams = {}): Promise<PageResponse<FavoriteItemVO>> {
+  return unwrapResponse<PageResponse<FavoriteItemVO>>(
+    http.get('/users/me/favorites', { params: { targetType: 'MOVIE', pageNo: 1, pageSize: 6, ...params } }),
+  )
+}
+
+export function addMyFavorite(payload: FavoriteCreateRequest): Promise<void> {
+  return unwrapResponse<void>(http.post('/users/me/favorites', payload))
+}
+
+export function deleteMyFavorite(payload: FavoriteDeleteRequest): Promise<void> {
+  return unwrapResponse<void>(http.delete('/users/me/favorites', { data: payload }))
 }

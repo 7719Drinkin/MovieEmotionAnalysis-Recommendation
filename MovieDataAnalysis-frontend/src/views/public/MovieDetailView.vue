@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createMovieReview, fetchMovieReviews, likeReview, unlikeReview, upsertMovieRating } from '@/api/community'
 import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia } from '@/api/movie'
+import { addMyFavorite, deleteMyFavorite } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import type { MovieCreditVO, MovieDetailVO, MovieMediaVO, ReviewVO } from '@/types/api'
 
@@ -16,6 +17,7 @@ const reviews = ref<ReviewVO[]>([])
 const loading = ref(false)
 const submittingReview = ref(false)
 const submittingRating = ref(false)
+const submittingFavorite = ref(false)
 const likingReviewId = ref<number | null>(null)
 const errorMessage = ref('')
 const actionMessage = ref('')
@@ -77,6 +79,33 @@ async function submitRating() {
     errorMessage.value = error instanceof Error ? error.message : '评分提交失败'
   } finally {
     submittingRating.value = false
+  }
+}
+
+async function toggleFavorite() {
+  if (!movie.value) {
+    return
+  }
+  if (!await requireSignedIn()) {
+    return
+  }
+  submittingFavorite.value = true
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    if (movie.value.userFavorite) {
+      await deleteMyFavorite({ targetType: 'MOVIE', targetId: movie.value.movieId })
+      movie.value = { ...movie.value, userFavorite: false }
+      actionMessage.value = '已取消收藏'
+    } else {
+      await addMyFavorite({ targetType: 'MOVIE', targetId: movie.value.movieId })
+      movie.value = { ...movie.value, userFavorite: true }
+      actionMessage.value = '已收藏电影，可在个人中心查看'
+    }
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '收藏操作失败'
+  } finally {
+    submittingFavorite.value = false
   }
 }
 
@@ -236,6 +265,19 @@ onMounted(() => {
               <p class="mt-1 text-3xl font-semibold">{{ formatScore(movie.avgScore) }}</p>
               <p class="mt-1 text-xs text-slate-300">{{ movie.scoreCount }} 人评分</p>
             </div>
+            <button
+              :class="[
+                'rounded-[24px] px-5 py-4 text-center text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
+                movie.userFavorite
+                  ? 'border border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200'
+                  : 'border border-slate-200 bg-white text-slate-800 hover:border-amber-300 hover:text-amber-900',
+              ]"
+              :disabled="submittingFavorite"
+              type="button"
+              @click="toggleFavorite"
+            >
+              {{ submittingFavorite ? '处理中...' : movie.userFavorite ? '已收藏' : '收藏电影' }}
+            </button>
           </div>
 
           <div class="mt-6 flex flex-wrap gap-2">

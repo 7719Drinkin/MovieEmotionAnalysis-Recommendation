@@ -210,6 +210,22 @@
             s.score_count
     </select>
 
+    <select id="countUserFavorite" resultType="long">
+        SELECT COUNT(1)
+        FROM favorite_record
+        WHERE user_id = #{userId}
+          AND target_type = 'MOVIE'
+          AND target_id = #{movieId}
+    </select>
+
+    <select id="countUserActiveRating" resultType="long">
+        SELECT COUNT(1)
+        FROM movie_rating
+        WHERE user_id = #{userId}
+          AND movie_id = #{movieId}
+          AND status = 'ACTIVE'
+    </select>
+
     <select id="selectCreditsByMovieId" resultMap="MovieCreditProjectionResultMap">
         SELECT
             p.id AS person_id,

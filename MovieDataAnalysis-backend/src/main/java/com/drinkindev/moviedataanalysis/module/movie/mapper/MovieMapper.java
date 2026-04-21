@@ -36,6 +36,14 @@ public interface MovieMapper {
 
     MovieDetailProjection selectDetailById(@Param("id") Long id);
 
+    long countUserFavorite(
+            @Param("userId") Long userId,
+            @Param("movieId") Long movieId);
+
+    long countUserActiveRating(
+            @Param("userId") Long userId,
+            @Param("movieId") Long movieId);
+
     List<MovieCreditProjection> selectCreditsByMovieId(@Param("movieId") Long movieId);
 
     List<String> selectGalleryUrlsByMovieId(@Param("movieId") Long movieId);
