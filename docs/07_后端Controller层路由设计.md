@@ -201,7 +201,11 @@
 | GET | `/admin/topics` | 管理员 | 话题审核列表 | `TopicAuditPageQuery` | `ApiResponse<PageResponse<TopicAuditVO>>` |
 | POST | `/admin/topics/{topicId}/approve` | 管理员 | 审核通过话题 | `AuditActionRequest` | `ApiResponse<Void>` |
 | POST | `/admin/topics/{topicId}/reject` | 管理员 | 驳回话题 | `AuditActionRequest` | `ApiResponse<Void>` |
-| DELETE | `/admin/topics/{topicId}` | 管理员 | 删除话题 | `topicId` | `ApiResponse<Void>` |
+| DELETE | `/admin/topics/{topicId}` | 管理员 | 删除话题 | `AuditActionRequest?` | `ApiResponse<Void>` |
+| GET | `/admin/topic-comments` | 管理员 | 话题回复审核列表 | `TopicCommentAuditPageQuery` | `ApiResponse<PageResponse<TopicCommentAuditVO>>` |
+| POST | `/admin/topic-comments/{commentId}/approve` | 管理员 | 审核通过话题回复 | `AuditActionRequest` | `ApiResponse<Void>` |
+| POST | `/admin/topic-comments/{commentId}/reject` | 管理员 | 驳回话题回复 | `AuditActionRequest` | `ApiResponse<Void>` |
+| DELETE | `/admin/topic-comments/{commentId}` | 管理员 | 删除话题回复 | `AuditActionRequest?` | `ApiResponse<Void>` |
 
 ## 15. 管理端模型训练路由
 
@@ -248,6 +252,6 @@
 - `AdminGenreController`
 - `AdminTagController`
 - `ReviewAuditAdminController`
-- `AdminTopicAuditController`
+- `TopicAuditAdminController`
 - `AdminModelController`
 - `InternalTaskCallbackController`

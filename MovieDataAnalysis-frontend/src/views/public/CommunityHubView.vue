@@ -12,7 +12,7 @@ import {
   unlikeTopic,
 } from '@/api/community'
 import { useAuthStore } from '@/stores/auth'
-import type { ReviewVO, SentimentSummaryVO, TopicCardVO } from '@/types/api'
+import type { EntityId, ReviewVO, SentimentSummaryVO, TopicCardVO } from '@/types/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,7 +22,7 @@ const topics = ref<TopicCardVO[]>([])
 const sentimentSummary = ref<SentimentSummaryVO | null>(null)
 const loading = ref(false)
 const submittingTopic = ref(false)
-const interactingTopicId = ref<number | null>(null)
+const interactingTopicId = ref<EntityId | null>(null)
 const errorMessage = ref('')
 const actionMessage = ref('')
 const topicForm = ref({

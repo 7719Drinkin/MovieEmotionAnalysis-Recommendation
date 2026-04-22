@@ -25,10 +25,10 @@ const errorMessage = ref('')
 const actionMessage = ref('')
 const commentContent = ref('')
 
-const topicId = computed(() => Number(route.params.topicId))
+const topicId = computed(() => String(route.params.topicId ?? ''))
 
 async function loadTopic() {
-  if (!Number.isFinite(topicId.value) || topicId.value <= 0) {
+  if (!/^\d+$/.test(topicId.value)) {
     errorMessage.value = '话题 ID 不合法'
     return
   }
@@ -53,7 +53,7 @@ async function loadTopic() {
 }
 
 async function refreshComments() {
-  if (!Number.isFinite(topicId.value) || topicId.value <= 0) {
+  if (!/^\d+$/.test(topicId.value)) {
     return
   }
   const commentPage = await fetchTopicComments(topicId.value, { pageNo: 1, pageSize: 50 })

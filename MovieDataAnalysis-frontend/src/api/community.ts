@@ -2,6 +2,7 @@ import { http, unwrapResponse } from '@/api/http'
 import type {
   HotReviewParams,
   IdVO,
+  EntityId,
   PageResponse,
   RatingUpsertRequest,
   RatingVO,
@@ -51,53 +52,53 @@ export function createTopic(payload: TopicCreateRequest): Promise<IdVO> {
   return unwrapResponse<IdVO>(http.post('/topics', payload))
 }
 
-export function fetchTopicDetail(topicId: number): Promise<TopicDetailVO> {
+export function fetchTopicDetail(topicId: EntityId): Promise<TopicDetailVO> {
   return unwrapResponse<TopicDetailVO>(http.get(`/topics/${topicId}`))
 }
 
-export function updateTopic(topicId: number, payload: TopicUpdateRequest): Promise<void> {
+export function updateTopic(topicId: EntityId, payload: TopicUpdateRequest): Promise<void> {
   return unwrapResponse<void>(http.put(`/topics/${topicId}`, payload))
 }
 
-export function deleteTopic(topicId: number): Promise<void> {
+export function deleteTopic(topicId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.delete(`/topics/${topicId}`))
 }
 
 export function fetchTopicComments(
-  topicId: number,
+  topicId: EntityId,
   params: TopicCommentPageParams = {},
 ): Promise<PageResponse<TopicCommentVO>> {
   return unwrapResponse<PageResponse<TopicCommentVO>>(http.get(`/topics/${topicId}/comments`, { params }))
 }
 
-export function createTopicComment(topicId: number, payload: TopicCommentCreateRequest): Promise<IdVO> {
+export function createTopicComment(topicId: EntityId, payload: TopicCommentCreateRequest): Promise<IdVO> {
   return unwrapResponse<IdVO>(http.post(`/topics/${topicId}/comments`, payload))
 }
 
 export function updateTopicComment(
-  topicId: number,
-  commentId: number,
+  topicId: EntityId,
+  commentId: EntityId,
   payload: TopicCommentUpdateRequest,
 ): Promise<void> {
   return unwrapResponse<void>(http.put(`/topics/${topicId}/comments/${commentId}`, payload))
 }
 
-export function deleteTopicComment(topicId: number, commentId: number): Promise<void> {
+export function deleteTopicComment(topicId: EntityId, commentId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.delete(`/topics/${topicId}/comments/${commentId}`))
 }
 
-export function likeTopic(topicId: number): Promise<void> {
+export function likeTopic(topicId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.post(`/topics/${topicId}/likes`))
 }
 
-export function unlikeTopic(topicId: number): Promise<void> {
+export function unlikeTopic(topicId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.delete(`/topics/${topicId}/likes`))
 }
 
-export function favoriteTopic(topicId: number): Promise<void> {
+export function favoriteTopic(topicId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.post(`/topics/${topicId}/favorites`))
 }
 
-export function unfavoriteTopic(topicId: number): Promise<void> {
+export function unfavoriteTopic(topicId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.delete(`/topics/${topicId}/favorites`))
 }

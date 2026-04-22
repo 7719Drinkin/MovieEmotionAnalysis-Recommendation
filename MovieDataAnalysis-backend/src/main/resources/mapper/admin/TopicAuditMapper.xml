@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.TopicAuditMapper">
+
+    <resultMap id="TopicAuditProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.admin.entity.TopicAuditProjection">
+        <id property="topicId" column="topic_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="status" column="status"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="TopicCommentAuditProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.admin.entity.TopicCommentAuditProjection">
+        <id property="commentId" column="comment_id"/>
+        <result property="topicId" column="topic_id"/>
+        <result property="topicTitle" column="topic_title"/>
+        <result property="parentCommentId" column="parent_comment_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="content" column="content"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="TopicAuditSelectColumns">
+        t.id AS topic_id,
+        t.user_id,
+        u.username,
+        COALESCE(p.nickname, u.username, CONCAT('user-', t.user_id)) AS nickname,
+        p.avatar_url,
+        t.title,
+        t.content,
+        t.audit_status,
+        t.status,
+        t.like_count,
+        t.comment_count,
+        t.favorite_count,
+        t.created_at,
+        t.updated_at
+    </sql>
+
+    <sql id="TopicAuditJoins">
+        LEFT JOIN user_account u ON u.id = t.user_id
+        LEFT JOIN user_profile p ON p.user_id = t.user_id
+    </sql>
+
+    <sql id="TopicAuditWhere">
+        <where>
+            <if test="auditStatus != null and auditStatus != ''">
+                AND t.audit_status = #{auditStatus}
+            </if>
+            <if test="userId != null">
+                AND t.user_id = #{userId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    t.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR t.content LIKE CONCAT('%', #{keyword}, '%')
+                    OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                    OR p.nickname LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="countTopics" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_post t
+        <include refid="TopicAuditJoins"/>
+        <include refid="TopicAuditWhere"/>
+    </select>
+
+    <select id="selectTopics" resultMap="TopicAuditProjectionResultMap">
+        SELECT
+        <include refid="TopicAuditSelectColumns"/>
+        FROM topic_post t
+        <include refid="TopicAuditJoins"/>
+        <include refid="TopicAuditWhere"/>
+        ORDER BY
+            CASE t.audit_status
+                WHEN 'PENDING' THEN 0
+                WHEN 'REJECTED' THEN 1
+                WHEN 'APPROVED' THEN 2
+                ELSE 3
+            END,
+            t.created_at DESC,
+            t.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectTopicById" resultMap="TopicAuditProjectionResultMap">
+        SELECT
+        <include refid="TopicAuditSelectColumns"/>
+        FROM topic_post t
+        <include refid="TopicAuditJoins"/>
+        WHERE t.id = #{topicId}
+        LIMIT 1
+    </select>
+
+    <update id="updateTopicAuditStatus">
+        UPDATE topic_post
+        SET audit_status = #{auditStatus},
+            status = #{status},
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <sql id="TopicCommentAuditSelectColumns">
+        c.id AS comment_id,
+        c.topic_id,
+        t.title AS topic_title,
+        c.parent_comment_id,
+        c.user_id,
+        u.username,
+        COALESCE(p.nickname, u.username, CONCAT('user-', c.user_id)) AS nickname,
+        p.avatar_url,
+        c.content,
+        c.audit_status,
+        c.like_count,
+        c.created_at,
+        c.updated_at
+    </sql>
+
+    <sql id="TopicCommentAuditJoins">
+        INNER JOIN topic_post t ON t.id = c.topic_id
+        LEFT JOIN user_account u ON u.id = c.user_id
+        LEFT JOIN user_profile p ON p.user_id = c.user_id
+    </sql>
+
+    <sql id="TopicCommentAuditWhere">
+        <where>
+            <if test="auditStatus != null and auditStatus != ''">
+                AND c.audit_status = #{auditStatus}
+            </if>
+            <if test="userId != null">
+                AND c.user_id = #{userId}
+            </if>
+            <if test="topicId != null">
+                AND c.topic_id = #{topicId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    c.content LIKE CONCAT('%', #{keyword}, '%')
+                    OR t.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                    OR p.nickname LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="countComments" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_comment c
+        <include refid="TopicCommentAuditJoins"/>
+        <include refid="TopicCommentAuditWhere"/>
+    </select>
+
+    <select id="selectComments" resultMap="TopicCommentAuditProjectionResultMap">
+        SELECT
+        <include refid="TopicCommentAuditSelectColumns"/>
+        FROM topic_comment c
+        <include refid="TopicCommentAuditJoins"/>
+        <include refid="TopicCommentAuditWhere"/>
+        ORDER BY
+            CASE c.audit_status
+                WHEN 'PENDING' THEN 0
+                WHEN 'REJECTED' THEN 1
+                WHEN 'APPROVED' THEN 2
+                ELSE 3
+            END,
+            c.created_at DESC,
+            c.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectCommentById" resultMap="TopicCommentAuditProjectionResultMap">
+        SELECT
+        <include refid="TopicCommentAuditSelectColumns"/>
+        FROM topic_comment c
+        <include refid="TopicCommentAuditJoins"/>
+        WHERE c.id = #{commentId}
+        LIMIT 1
+    </select>
+
+    <update id="updateCommentAuditStatus">
+        UPDATE topic_comment
+        SET audit_status = #{auditStatus},
+            updated_at = NOW()
+        WHERE id = #{commentId}
+    </update>
+
+    <update id="incrementTopicCommentCount">
+        UPDATE topic_post
+        SET comment_count = comment_count + 1,
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <update id="decrementTopicCommentCount">
+        UPDATE topic_post
+        SET comment_count = GREATEST(comment_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <insert id="insertAuditLog">
+        INSERT INTO audit_log (
+            id,
+            operator_user_id,
+            operator_role,
+            action_type,
+            target_type,
+            target_id,
+            before_json,
+            after_json,
+            trace_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{operatorUserId},
+            #{operatorRole},
+            #{actionType},
+            #{targetType},
+            #{targetId},
+            #{beforeJson},
+            #{afterJson},
+            #{traceId},
+            NOW()
+        )
+    </insert>
+</mapper>

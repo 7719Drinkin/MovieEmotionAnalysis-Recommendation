@@ -6,6 +6,8 @@ export interface ApiResponse<T> {
   timestamp: string
 }
 
+export type EntityId = string | number
+
 export interface PageResponse<T> {
   pageNo: number
   pageSize: number
@@ -424,8 +426,8 @@ export interface HotReviewParams {
 }
 
 export interface TopicCardVO {
-  topicId: number
-  userId: number
+  topicId: EntityId
+  userId: EntityId
   nickname: string
   avatarUrl?: string | null
   title: string
@@ -440,8 +442,8 @@ export interface TopicCardVO {
 }
 
 export interface TopicDetailVO {
-  topicId: number
-  userId: number
+  topicId: EntityId
+  userId: EntityId
   nickname: string
   avatarUrl?: string | null
   title: string
@@ -456,10 +458,10 @@ export interface TopicDetailVO {
 }
 
 export interface TopicCommentVO {
-  commentId: number
-  topicId: number
-  parentCommentId?: number | null
-  userId: number
+  commentId: EntityId
+  topicId: EntityId
+  parentCommentId?: EntityId | null
+  userId: EntityId
   nickname: string
   avatarUrl?: string | null
   content: string
@@ -519,6 +521,56 @@ export interface ReviewAuditPageParams {
   auditStatus?: string
   keyword?: string
   movieId?: number
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface TopicAuditVO {
+  topicId: EntityId
+  userId: EntityId
+  username?: string | null
+  nickname: string
+  avatarUrl?: string | null
+  title: string
+  content: string
+  auditStatus: string
+  status: string
+  likeCount: number
+  commentCount: number
+  favoriteCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TopicAuditPageParams {
+  auditStatus?: string
+  keyword?: string
+  userId?: EntityId
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface TopicCommentAuditVO {
+  commentId: EntityId
+  topicId: EntityId
+  topicTitle: string
+  parentCommentId?: EntityId | null
+  userId: EntityId
+  username?: string | null
+  nickname: string
+  avatarUrl?: string | null
+  content: string
+  auditStatus: string
+  likeCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TopicCommentAuditPageParams {
+  auditStatus?: string
+  keyword?: string
+  userId?: EntityId
+  topicId?: EntityId
   pageNo?: number
   pageSize?: number
 }

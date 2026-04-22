@@ -22,6 +22,8 @@ public enum ErrorCode {
     TASK_006("TASK_006", "回调重复提交", HttpStatus.CONFLICT),
     MOVIE_001("MOVIE_001", "电影不存在", HttpStatus.NOT_FOUND),
     REVIEW_001("REVIEW_001", "评论不存在", HttpStatus.NOT_FOUND),
+    TOPIC_001("TOPIC_001", "topic not found", HttpStatus.NOT_FOUND),
+    TOPIC_COMMENT_001("TOPIC_COMMENT_001", "topic comment not found", HttpStatus.NOT_FOUND),
     INTEGRATION_001("INTEGRATION_001", "TMDb 请求失败", HttpStatus.BAD_GATEWAY),
     INTEGRATION_002("INTEGRATION_002", "Python ETL 服务不可用", HttpStatus.BAD_GATEWAY),
     INTEGRATION_003("INTEGRATION_003", "Redis 服务不可用", HttpStatus.BAD_GATEWAY),

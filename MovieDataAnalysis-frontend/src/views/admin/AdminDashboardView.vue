@@ -106,6 +106,13 @@ onMounted(() => {
         >
           进入评论审核
         </RouterLink>
+        <RouterLink
+          class="ml-3 mt-5 inline-flex rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-white"
+          data-e2e="topic-audit-entry"
+          to="/admin/topics"
+        >
+          进入话题审核
+        </RouterLink>
       </div>
 
       <div class="rounded-[28px] border border-[var(--app-border)] bg-slate-900 p-6 text-white shadow-[0_20px_80px_rgba(15,23,42,0.28)]">

@@ -72,6 +72,12 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { title: '评论审核', requiresAuth: true, requiredRole: 'ADMIN' },
       },
       {
+        path: 'admin/topics',
+        name: 'admin-topics',
+        component: () => import('@/views/admin/AdminTopicAuditView.vue'),
+        meta: { title: '话题审核', requiresAuth: true, requiredRole: 'ADMIN' },
+      },
+      {
         path: 'admin/source-sync-jobs/:jobId',
         name: 'admin-source-sync-job-detail',
         component: () => import('@/views/admin/AdminSourceSyncJobDetailView.vue'),

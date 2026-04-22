@@ -2,6 +2,7 @@ import { http, unwrapResponse } from '@/api/http'
 import type {
   AuditActionRequest,
   DataSourceVO,
+  EntityId,
   EtlJobCreateRequest,
   EtlJobVO,
   JobSubmitVO,
@@ -12,6 +13,10 @@ import type {
   SourceSyncJobCreateRequest,
   SourceSyncJobDetailVO,
   SourceSyncJobVO,
+  TopicAuditPageParams,
+  TopicAuditVO,
+  TopicCommentAuditPageParams,
+  TopicCommentAuditVO,
 } from '@/types/api'
 
 export function fetchDataSources(): Promise<PageResponse<DataSourceVO>> {
@@ -70,4 +75,42 @@ export function rejectReview(reviewId: number, payload: AuditActionRequest = {})
 
 export function deleteReview(reviewId: number, payload: AuditActionRequest = {}): Promise<void> {
   return unwrapResponse<void>(http.delete(`/admin/reviews/${reviewId}`, { data: payload }))
+}
+
+export function fetchTopicAudits(params: TopicAuditPageParams = {}): Promise<PageResponse<TopicAuditVO>> {
+  return unwrapResponse<PageResponse<TopicAuditVO>>(
+    http.get('/admin/topics', { params: { pageNo: 1, pageSize: 10, ...params } }),
+  )
+}
+
+export function approveTopic(topicId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/topics/${topicId}/approve`, payload))
+}
+
+export function rejectTopic(topicId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/topics/${topicId}/reject`, payload))
+}
+
+export function deleteTopic(topicId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/admin/topics/${topicId}`, { data: payload }))
+}
+
+export function fetchTopicCommentAudits(
+  params: TopicCommentAuditPageParams = {},
+): Promise<PageResponse<TopicCommentAuditVO>> {
+  return unwrapResponse<PageResponse<TopicCommentAuditVO>>(
+    http.get('/admin/topic-comments', { params: { pageNo: 1, pageSize: 10, ...params } }),
+  )
+}
+
+export function approveTopicComment(commentId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/topic-comments/${commentId}/approve`, payload))
+}
+
+export function rejectTopicComment(commentId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/topic-comments/${commentId}/reject`, payload))
+}
+
+export function deleteTopicComment(commentId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/admin/topic-comments/${commentId}`, { data: payload }))
 }
