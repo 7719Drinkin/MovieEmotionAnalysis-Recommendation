@@ -62,6 +62,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/genres",
                                 "/api/v1/analytics/**", "/api/v1/reviews/hot",
+                                "/api/v1/topics/**",
                                 "/api/v1/recommendations/hot",
                                 "/api/v1/recommendations/movies/*/similar",
                                 "/api/v1/recommendations/playlists/featured").permitAll()

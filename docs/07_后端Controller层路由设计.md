@@ -35,7 +35,7 @@
 | POST | `/users/me/favorites` | 已登录 | 新增收藏 | `FavoriteCreateRequest` | `ApiResponse<Void>` |
 | DELETE | `/users/me/favorites` | 已登录 | 取消收藏 | `FavoriteDeleteRequest` | `ApiResponse<Void>` |
 
-说明：当前第一版已实现 `targetType=MOVIE`，电影单和话题收藏会在对应模块落地后复用同一张 `favorite_record` 表扩展。
+说明：当前 `/users/me/favorites` 第一版仅管理 `targetType=MOVIE` 电影收藏；话题收藏通过话题路由写入 `favorite_record(targetType=TOPIC)`，电影单收藏会在电影单模块落地后复用同一张表扩展。
 
 ## 4. 电影与电影单路由
 
@@ -115,6 +115,10 @@
 | DELETE | `/topics/{topicId}/comments/{commentId}` | 已登录 | 删除回复 | `topicId` `commentId` | `ApiResponse<Void>` |
 | POST | `/topics/{topicId}/likes` | 已登录 | 点赞话题 | `topicId` | `ApiResponse<Void>` |
 | DELETE | `/topics/{topicId}/likes` | 已登录 | 取消点赞话题 | `topicId` | `ApiResponse<Void>` |
+| POST | `/topics/{topicId}/favorites` | 已登录 | 收藏话题 | `topicId` | `ApiResponse<Void>` |
+| DELETE | `/topics/{topicId}/favorites` | 已登录 | 取消收藏话题 | `topicId` | `ApiResponse<Void>` |
+
+说明：话题社区第一版已实现公开列表、详情、发帖、编辑、删除、回复、点赞和话题收藏接口。用户发布或编辑的话题、回复默认进入 `PENDING`，公开查询仅返回 `APPROVED + OPEN` 的话题及 `APPROVED` 的回复；话题收藏复用 `favorite_record`，`targetType=TOPIC`。
 
 ## 9. 文件上传路由
 

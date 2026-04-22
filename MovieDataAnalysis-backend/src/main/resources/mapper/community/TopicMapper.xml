@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.community.mapper.TopicMapper">
+
+    <resultMap id="TopicProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.community.entity.TopicProjection">
+        <id property="topicId" column="topic_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="status" column="status"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="likedByCurrentUser" column="liked_by_current_user"/>
+        <result property="favoritedByCurrentUser" column="favorited_by_current_user"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="TopicCommentProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.community.entity.TopicCommentProjection">
+        <id property="commentId" column="comment_id"/>
+        <result property="topicId" column="topic_id"/>
+        <result property="parentCommentId" column="parent_comment_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="content" column="content"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="TopicSelectColumns">
+        t.id AS topic_id,
+        t.user_id,
+        COALESCE(p.nickname, u.username, CONCAT('user-', t.user_id)) AS nickname,
+        p.avatar_url,
+        t.title,
+        t.content,
+        t.audit_status,
+        t.status,
+        t.like_count,
+        t.comment_count,
+        t.favorite_count,
+        CASE WHEN tl.id IS NULL THEN FALSE ELSE TRUE END AS liked_by_current_user,
+        CASE WHEN fav.id IS NULL THEN FALSE ELSE TRUE END AS favorited_by_current_user,
+        DATE_FORMAT(t.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
+        DATE_FORMAT(t.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
+    </sql>
+
+    <sql id="TopicJoins">
+        LEFT JOIN user_profile p ON p.user_id = t.user_id
+        LEFT JOIN user_account u ON u.id = t.user_id
+        LEFT JOIN topic_like tl ON tl.topic_id = t.id AND tl.user_id = #{currentUserId}
+        LEFT JOIN favorite_record fav ON fav.target_type = 'TOPIC'
+            AND fav.target_id = t.id
+            AND fav.user_id = #{currentUserId}
+    </sql>
+
+    <select id="countApprovedOpenTopics" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_post
+        WHERE audit_status = 'APPROVED'
+          AND status = 'OPEN'
+    </select>
+
+    <select id="selectApprovedOpenTopics" resultMap="TopicProjectionResultMap">
+        SELECT
+        <include refid="TopicSelectColumns"/>
+        FROM topic_post t
+        <include refid="TopicJoins"/>
+        WHERE t.audit_status = 'APPROVED'
+          AND t.status = 'OPEN'
+        ORDER BY t.updated_at DESC, t.created_at DESC, t.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectApprovedOpenTopicDetail" resultMap="TopicProjectionResultMap">
+        SELECT
+        <include refid="TopicSelectColumns"/>
+        FROM topic_post t
+        <include refid="TopicJoins"/>
+        WHERE t.id = #{topicId}
+          AND t.audit_status = 'APPROVED'
+          AND t.status = 'OPEN'
+        LIMIT 1
+    </select>
+
+    <select id="countApprovedOpenTopic" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_post
+        WHERE id = #{topicId}
+          AND audit_status = 'APPROVED'
+          AND status = 'OPEN'
+    </select>
+
+    <select id="countOwnedOpenTopic" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_post
+        WHERE id = #{topicId}
+          AND user_id = #{userId}
+          AND status != 'DELETED'
+    </select>
+
+    <select id="countApprovedTopicComment" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_comment
+        WHERE id = #{commentId}
+          AND topic_id = #{topicId}
+          AND audit_status = 'APPROVED'
+    </select>
+
+    <select id="countApprovedComments" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_comment
+        WHERE topic_id = #{topicId}
+          AND audit_status = 'APPROVED'
+    </select>
+
+    <select id="selectApprovedComments" resultMap="TopicCommentProjectionResultMap">
+        SELECT
+            c.id AS comment_id,
+            c.topic_id,
+            c.parent_comment_id,
+            c.user_id,
+            COALESCE(p.nickname, u.username, CONCAT('user-', c.user_id)) AS nickname,
+            p.avatar_url,
+            c.content,
+            c.audit_status,
+            c.like_count,
+            DATE_FORMAT(c.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
+            DATE_FORMAT(c.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
+        FROM topic_comment c
+        LEFT JOIN user_profile p ON p.user_id = c.user_id
+        LEFT JOIN user_account u ON u.id = c.user_id
+        WHERE c.topic_id = #{topicId}
+          AND c.audit_status = 'APPROVED'
+        ORDER BY c.created_at ASC, c.id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countOwnedComment" resultType="long">
+        SELECT COUNT(1)
+        FROM topic_comment
+        WHERE id = #{commentId}
+          AND topic_id = #{topicId}
+          AND user_id = #{userId}
+          AND audit_status != 'DELETED'
+    </select>
+
+    <select id="selectCommentAuditStatus" resultType="string">
+        SELECT audit_status
+        FROM topic_comment
+        WHERE id = #{commentId}
+          AND topic_id = #{topicId}
+        LIMIT 1
+    </select>
+
+    <insert id="insertTopic">
+        INSERT INTO topic_post (
+            id,
+            user_id,
+            title,
+            content,
+            audit_status,
+            like_count,
+            comment_count,
+            favorite_count,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            #{title},
+            #{content},
+            #{auditStatus},
+            0,
+            0,
+            0,
+            'OPEN',
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <update id="updateTopic">
+        UPDATE topic_post
+        SET title = #{title},
+            content = #{content},
+            audit_status = #{auditStatus},
+            updated_at = NOW()
+        WHERE id = #{topicId}
+          AND user_id = #{userId}
+          AND status != 'DELETED'
+    </update>
+
+    <update id="deleteTopic">
+        UPDATE topic_post
+        SET status = 'DELETED',
+            audit_status = 'DELETED',
+            updated_at = NOW()
+        WHERE id = #{topicId}
+          AND user_id = #{userId}
+          AND status != 'DELETED'
+    </update>
+
+    <insert id="insertComment">
+        INSERT INTO topic_comment (
+            id,
+            topic_id,
+            parent_comment_id,
+            user_id,
+            content,
+            audit_status,
+            like_count,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{topicId},
+            #{parentCommentId},
+            #{userId},
+            #{content},
+            #{auditStatus},
+            0,
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <update id="updateComment">
+        UPDATE topic_comment
+        SET content = #{content},
+            audit_status = #{auditStatus},
+            updated_at = NOW()
+        WHERE id = #{commentId}
+          AND topic_id = #{topicId}
+          AND user_id = #{userId}
+          AND audit_status != 'DELETED'
+    </update>
+
+    <update id="deleteComment">
+        UPDATE topic_comment
+        SET audit_status = 'DELETED',
+            updated_at = NOW()
+        WHERE id = #{commentId}
+          AND topic_id = #{topicId}
+          AND user_id = #{userId}
+          AND audit_status != 'DELETED'
+    </update>
+
+    <insert id="insertTopicLike">
+        INSERT IGNORE INTO topic_like (
+            id,
+            topic_id,
+            user_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{topicId},
+            #{userId},
+            NOW()
+        )
+    </insert>
+
+    <delete id="deleteTopicLike">
+        DELETE FROM topic_like
+        WHERE topic_id = #{topicId}
+          AND user_id = #{userId}
+    </delete>
+
+    <update id="incrementTopicLikeCount">
+        UPDATE topic_post
+        SET like_count = like_count + 1,
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <update id="decrementTopicLikeCount">
+        UPDATE topic_post
+        SET like_count = GREATEST(like_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <insert id="insertTopicFavorite">
+        INSERT IGNORE INTO favorite_record (
+            id,
+            user_id,
+            target_type,
+            target_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            'TOPIC',
+            #{topicId},
+            NOW()
+        )
+    </insert>
+
+    <delete id="deleteTopicFavorite">
+        DELETE FROM favorite_record
+        WHERE user_id = #{userId}
+          AND target_type = 'TOPIC'
+          AND target_id = #{topicId}
+    </delete>
+
+    <update id="incrementTopicFavoriteCount">
+        UPDATE topic_post
+        SET favorite_count = favorite_count + 1,
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <update id="decrementTopicFavoriteCount">
+        UPDATE topic_post
+        SET favorite_count = GREATEST(favorite_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <update id="decrementTopicCommentCount">
+        UPDATE topic_post
+        SET comment_count = GREATEST(comment_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{topicId}
+    </update>
+
+    <insert id="insertBehaviorLog">
+        INSERT INTO user_behavior_log (
+            id,
+            user_id,
+            behavior_type,
+            target_type,
+            target_id,
+            trace_id,
+            extra_json,
+            created_at
+        ) VALUES (
+            #{id},
+            #{userId},
+            #{behaviorType},
+            #{targetType},
+            #{targetId},
+            #{traceId},
+            #{extraJson},
+            NOW()
+        )
+    </insert>
+</mapper>

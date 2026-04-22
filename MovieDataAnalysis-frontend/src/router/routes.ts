@@ -36,6 +36,12 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { title: '互动社区' },
       },
       {
+        path: 'community/topics/:topicId',
+        name: 'topic-detail',
+        component: () => import('@/views/public/TopicDetailView.vue'),
+        meta: { title: '话题详情' },
+      },
+      {
         path: 'login',
         name: 'login',
         component: () => import('@/views/public/AuthView.vue'),

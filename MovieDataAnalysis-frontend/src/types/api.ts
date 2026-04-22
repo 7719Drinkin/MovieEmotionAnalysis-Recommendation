@@ -423,6 +423,80 @@ export interface HotReviewParams {
   limit?: number
 }
 
+export interface TopicCardVO {
+  topicId: number
+  userId: number
+  nickname: string
+  avatarUrl?: string | null
+  title: string
+  summary: string
+  likeCount: number
+  commentCount: number
+  favoriteCount: number
+  likedByCurrentUser: boolean
+  favoritedByCurrentUser: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TopicDetailVO {
+  topicId: number
+  userId: number
+  nickname: string
+  avatarUrl?: string | null
+  title: string
+  content: string
+  likeCount: number
+  commentCount: number
+  favoriteCount: number
+  likedByCurrentUser: boolean
+  favoritedByCurrentUser: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TopicCommentVO {
+  commentId: number
+  topicId: number
+  parentCommentId?: number | null
+  userId: number
+  nickname: string
+  avatarUrl?: string | null
+  content: string
+  likeCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TopicCreateRequest {
+  title: string
+  content: string
+}
+
+export interface TopicUpdateRequest {
+  title: string
+  content: string
+}
+
+export interface TopicCommentCreateRequest {
+  parentCommentId?: number | null
+  content: string
+}
+
+export interface TopicCommentUpdateRequest {
+  content: string
+}
+
+export interface TopicPageParams {
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface TopicCommentPageParams {
+  pageNo?: number
+  pageSize?: number
+}
+
 export interface ReviewAuditVO {
   reviewId: number
   movieId: number
