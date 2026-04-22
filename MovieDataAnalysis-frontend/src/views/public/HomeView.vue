@@ -8,12 +8,21 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import type { RecommendationItemVO } from '@/types/api'
 
+type ActiveFeedbackType = 'NOT_INTERESTED' | 'ALREADY_WATCHED'
+
 const authStore = useAuthStore()
 const hotRecommendations = ref<RecommendationItemVO[]>([])
 const personalRecommendations = ref<RecommendationItemVO[]>([])
 const recommendationLoading = ref(false)
 const recommendationError = ref('')
+const recommendationNotice = ref('')
+const activeFeedbackKeys = ref(new Set<string>())
 const reportedExposureKeys = new Set<string>()
+
+const activeFeedbackOptions: Array<{ type: ActiveFeedbackType, label: string }> = [
+  { type: 'NOT_INTERESTED', label: '不感兴趣' },
+  { type: 'ALREADY_WATCHED', label: '已看过' },
+]
 
 const metrics = [
   { label: '主数据来源', value: 'TMDb API', note: '中文参数 zh-CN' },
@@ -31,6 +40,7 @@ const workstreams = [
 async function loadRecommendations() {
   recommendationLoading.value = true
   recommendationError.value = ''
+  recommendationNotice.value = ''
   try {
     await authStore.ensureLoaded()
     hotRecommendations.value = await fetchHotRecommendations({ scene: 'HOME', limit: 6 })
@@ -83,6 +93,64 @@ function reportRecommendationExposures(items: RecommendationItemVO[], sceneCode:
       targetMovieId: item.movieId,
     }))
   void Promise.allSettled(tasks)
+}
+
+async function submitActiveRecommendationFeedback(
+  movie: RecommendationItemVO,
+  feedbackType: ActiveFeedbackType,
+  sceneCode: string,
+) {
+  if (!authStore.isAuthenticated) {
+    recommendationNotice.value = '请先登录后再反馈推荐结果。'
+    return
+  }
+  const key = feedbackKey(movie.movieId, feedbackType, sceneCode)
+  if (activeFeedbackKeys.value.has(key)) {
+    return
+  }
+  markFeedbackSubmitting(key)
+  recommendationError.value = ''
+  recommendationNotice.value = ''
+  try {
+    await submitRecommendationFeedback({
+      recommendationId: movie.recommendationId,
+      feedbackType,
+      targetMovieId: movie.movieId,
+    })
+    removeRecommendationFromHome(movie.movieId)
+    recommendationNotice.value = feedbackType === 'NOT_INTERESTED'
+      ? '已记录“不感兴趣”，并从当前推荐中移除。'
+      : '已记录“已看过”，并从当前推荐中移除。'
+  } catch (error) {
+    recommendationError.value = error instanceof Error ? error.message : '推荐反馈提交失败'
+  } finally {
+    unmarkFeedbackSubmitting(key)
+  }
+}
+
+function isSubmittingFeedback(movieId: number, feedbackType: ActiveFeedbackType, sceneCode: string) {
+  return activeFeedbackKeys.value.has(feedbackKey(movieId, feedbackType, sceneCode))
+}
+
+function feedbackKey(movieId: number, feedbackType: ActiveFeedbackType, sceneCode: string) {
+  return `${sceneCode}:${movieId}:${feedbackType}`
+}
+
+function markFeedbackSubmitting(key: string) {
+  const next = new Set(activeFeedbackKeys.value)
+  next.add(key)
+  activeFeedbackKeys.value = next
+}
+
+function unmarkFeedbackSubmitting(key: string) {
+  const next = new Set(activeFeedbackKeys.value)
+  next.delete(key)
+  activeFeedbackKeys.value = next
+}
+
+function removeRecommendationFromHome(movieId: number) {
+  hotRecommendations.value = hotRecommendations.value.filter((item) => item.movieId !== movieId)
+  personalRecommendations.value = personalRecommendations.value.filter((item) => item.movieId !== movieId)
 }
 
 onMounted(() => {
@@ -160,6 +228,12 @@ onMounted(() => {
       >
         {{ recommendationError }}
       </p>
+      <p
+        v-if="recommendationNotice"
+        class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+      >
+        {{ recommendationNotice }}
+      </p>
 
       <div
         v-if="recommendationLoading"
@@ -192,31 +266,51 @@ onMounted(() => {
             v-else
             class="mt-3 space-y-3"
           >
-            <RouterLink
+            <article
               v-for="movie in hotRecommendations"
               :key="`hot-${movie.movieId}`"
-              class="grid grid-cols-[76px_1fr] gap-3 rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
-              :to="`/movies/${movie.movieId}`"
-              @click="reportRecommendationClick(movie)"
+              class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
             >
-              <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
-                <img
-                  v-if="movie.posterUrl"
-                  :alt="movie.title"
-                  :src="movie.posterUrl"
-                  class="h-full w-full object-cover"
-                >
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-start justify-between gap-3">
-                  <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
-                  <span class="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
-                    {{ formatScore(movie.avgScore) }}
-                  </span>
+              <RouterLink
+                class="grid grid-cols-[76px_1fr] gap-3"
+                :to="`/movies/${movie.movieId}`"
+                @click="reportRecommendationClick(movie)"
+              >
+                <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+                  <img
+                    v-if="movie.posterUrl"
+                    :alt="movie.title"
+                    :src="movie.posterUrl"
+                    class="h-full w-full object-cover"
+                  >
                 </div>
-                <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+                <div class="min-w-0">
+                  <div class="flex items-start justify-between gap-3">
+                    <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
+                    <span class="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
+                      {{ formatScore(movie.avgScore) }}
+                    </span>
+                  </div>
+                  <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+                </div>
+              </RouterLink>
+              <div
+                v-if="authStore.isAuthenticated"
+                class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
+              >
+                <button
+                  v-for="option in activeFeedbackOptions"
+                  :key="`hot-${movie.movieId}-${option.type}`"
+                  class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-amber-300 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  :data-e2e="`home-rec-feedback-${option.type.toLowerCase()}`"
+                  :disabled="isSubmittingFeedback(movie.movieId, option.type, 'HOME_HOT')"
+                  type="button"
+                  @click="submitActiveRecommendationFeedback(movie, option.type, 'HOME_HOT')"
+                >
+                  {{ isSubmittingFeedback(movie.movieId, option.type, 'HOME_HOT') ? '提交中...' : option.label }}
+                </button>
               </div>
-            </RouterLink>
+            </article>
           </div>
         </div>
 
@@ -247,31 +341,51 @@ onMounted(() => {
             v-else
             class="mt-3 space-y-3"
           >
-            <RouterLink
+            <article
               v-for="movie in personalRecommendations"
               :key="`personal-${movie.movieId}`"
-              class="grid grid-cols-[76px_1fr] gap-3 rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
-              :to="`/movies/${movie.movieId}`"
-              @click="reportRecommendationClick(movie)"
+              class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
             >
-              <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
-                <img
-                  v-if="movie.posterUrl"
-                  :alt="movie.title"
-                  :src="movie.posterUrl"
-                  class="h-full w-full object-cover"
-                >
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-start justify-between gap-3">
-                  <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
-                  <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-                    {{ formatScore(movie.score) }}
-                  </span>
+              <RouterLink
+                class="grid grid-cols-[76px_1fr] gap-3"
+                :to="`/movies/${movie.movieId}`"
+                @click="reportRecommendationClick(movie)"
+              >
+                <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+                  <img
+                    v-if="movie.posterUrl"
+                    :alt="movie.title"
+                    :src="movie.posterUrl"
+                    class="h-full w-full object-cover"
+                  >
                 </div>
-                <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+                <div class="min-w-0">
+                  <div class="flex items-start justify-between gap-3">
+                    <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
+                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                      {{ formatScore(movie.score) }}
+                    </span>
+                  </div>
+                  <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+                </div>
+              </RouterLink>
+              <div
+                v-if="authStore.isAuthenticated"
+                class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
+              >
+                <button
+                  v-for="option in activeFeedbackOptions"
+                  :key="`personal-${movie.movieId}-${option.type}`"
+                  class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-amber-300 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  :data-e2e="`home-rec-feedback-${option.type.toLowerCase()}`"
+                  :disabled="isSubmittingFeedback(movie.movieId, option.type, 'HOME_PERSONAL')"
+                  type="button"
+                  @click="submitActiveRecommendationFeedback(movie, option.type, 'HOME_PERSONAL')"
+                >
+                  {{ isSubmittingFeedback(movie.movieId, option.type, 'HOME_PERSONAL') ? '提交中...' : option.label }}
+                </button>
               </div>
-            </RouterLink>
+            </article>
           </div>
         </div>
       </div>

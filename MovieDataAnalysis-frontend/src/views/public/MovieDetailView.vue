@@ -8,6 +8,8 @@ import { addMyFavorite, deleteMyFavorite } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import type { MovieCreditVO, MovieDetailVO, MovieMediaVO, RecommendationItemVO, ReviewVO } from '@/types/api'
 
+type ActiveFeedbackType = 'NOT_INTERESTED' | 'ALREADY_WATCHED'
+
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -25,8 +27,14 @@ const errorMessage = ref('')
 const actionMessage = ref('')
 const scoreInput = ref(8)
 const reviewContent = ref('')
+const activeFeedbackKeys = ref(new Set<string>())
 const reportedExposureKeys = new Set<string>()
 const reportedViewMovieIds = new Set<number>()
+
+const activeFeedbackOptions: Array<{ type: ActiveFeedbackType, label: string }> = [
+  { type: 'NOT_INTERESTED', label: '不感兴趣' },
+  { type: 'ALREADY_WATCHED', label: '已看过' },
+]
 
 async function loadMovieDetail() {
   const movieId = Number(route.params.movieId)
@@ -237,6 +245,56 @@ function reportMovieView(movieId: number) {
   }
   reportedViewMovieIds.add(movieId)
   void recordMovieView(movieId).catch(() => undefined)
+}
+
+async function submitActiveRecommendationFeedback(item: RecommendationItemVO, feedbackType: ActiveFeedbackType) {
+  if (!await requireSignedIn()) {
+    return
+  }
+  const sourceMovieId = Number(route.params.movieId)
+  const key = feedbackKey(item.movieId, feedbackType, sourceMovieId)
+  if (activeFeedbackKeys.value.has(key)) {
+    return
+  }
+  markFeedbackSubmitting(key)
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    await submitRecommendationFeedback({
+      recommendationId: item.recommendationId,
+      feedbackType,
+      targetMovieId: item.movieId,
+    })
+    similarMovies.value = similarMovies.value.filter((movieItem) => movieItem.movieId !== item.movieId)
+    actionMessage.value = feedbackType === 'NOT_INTERESTED'
+      ? '已记录“不感兴趣”，并从相似推荐中移除。'
+      : '已记录“已看过”，并从相似推荐中移除。'
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '推荐反馈提交失败'
+  } finally {
+    unmarkFeedbackSubmitting(key)
+  }
+}
+
+function isSubmittingFeedback(movieId: number, feedbackType: ActiveFeedbackType) {
+  const sourceMovieId = Number(route.params.movieId)
+  return activeFeedbackKeys.value.has(feedbackKey(movieId, feedbackType, sourceMovieId))
+}
+
+function feedbackKey(movieId: number, feedbackType: ActiveFeedbackType, sourceMovieId: number) {
+  return `SIMILAR:${sourceMovieId}:${movieId}:${feedbackType}`
+}
+
+function markFeedbackSubmitting(key: string) {
+  const next = new Set(activeFeedbackKeys.value)
+  next.add(key)
+  activeFeedbackKeys.value = next
+}
+
+function unmarkFeedbackSubmitting(key: string) {
+  const next = new Set(activeFeedbackKeys.value)
+  next.delete(key)
+  activeFeedbackKeys.value = next
 }
 
 watch(() => route.params.movieId, () => {
@@ -454,29 +512,49 @@ watch(() => route.params.movieId, () => {
         v-else
         class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"
       >
-        <RouterLink
+        <article
           v-for="item in similarMovies"
           :key="item.movieId"
-          class="grid grid-cols-[80px_1fr] gap-3 rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
-          :to="`/movies/${item.movieId}`"
-          @click="reportRecommendationClick(item)"
+          class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
         >
-          <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
-            <img
-              v-if="item.posterUrl"
-              :alt="item.title"
-              :src="item.posterUrl"
-              class="h-full w-full object-cover"
+          <RouterLink
+            class="grid grid-cols-[80px_1fr] gap-3"
+            :to="`/movies/${item.movieId}`"
+            @click="reportRecommendationClick(item)"
+          >
+            <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+              <img
+                v-if="item.posterUrl"
+                :alt="item.title"
+                :src="item.posterUrl"
+                class="h-full w-full object-cover"
+              >
+            </div>
+            <div class="min-w-0">
+              <h4 class="line-clamp-2 font-semibold text-slate-950">{{ item.title }}</h4>
+              <p class="mt-2 text-xs uppercase tracking-[0.2em] text-[var(--app-muted)]">
+                {{ item.releaseYear ?? '未知年份' }}
+              </p>
+              <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ item.reason }}</p>
+            </div>
+          </RouterLink>
+          <div
+            v-if="authStore.isAuthenticated"
+            class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
+          >
+            <button
+              v-for="option in activeFeedbackOptions"
+              :key="`similar-${item.movieId}-${option.type}`"
+              class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-amber-300 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+              :data-e2e="`similar-rec-feedback-${option.type.toLowerCase()}`"
+              :disabled="isSubmittingFeedback(item.movieId, option.type)"
+              type="button"
+              @click="submitActiveRecommendationFeedback(item, option.type)"
             >
+              {{ isSubmittingFeedback(item.movieId, option.type) ? '提交中...' : option.label }}
+            </button>
           </div>
-          <div class="min-w-0">
-            <h4 class="line-clamp-2 font-semibold text-slate-950">{{ item.title }}</h4>
-            <p class="mt-2 text-xs uppercase tracking-[0.2em] text-[var(--app-muted)]">
-              {{ item.releaseYear ?? '未知年份' }}
-            </p>
-            <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ item.reason }}</p>
-          </div>
-        </RouterLink>
+        </article>
       </div>
     </section>
 

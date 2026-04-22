@@ -69,6 +69,8 @@
 - 热门推荐、个性化推荐、相似电影推荐已实现规则推荐第一版，并接入 Redis 缓存。
 - 推荐电影单接口保留路由契约，当前在电影单模块未实现前返回空列表。
 - 推荐反馈写入 `user_behavior_log`，其中 `EXPOSURE`、`CLICK` 属于被动反馈，默认不立即清理个人推荐缓存。
+- 首页推荐卡片和电影详情页相似推荐卡片已接入 `NOT_INTERESTED`、`ALREADY_WATCHED` 主动反馈入口，提交成功后前端从当前推荐列表中移除该电影。
+- `NOT_INTERESTED`、`ALREADY_WATCHED`、`FAVORITE` 属于会触发 `rec:user:{userId}:*` 清理的主动反馈。
 
 ## 6. 数据分析路由
 
