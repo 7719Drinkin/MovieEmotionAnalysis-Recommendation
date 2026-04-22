@@ -8,6 +8,8 @@ public interface RecommendationMapper {
 
     long countOnlineMovie(@Param("movieId") Long movieId);
 
+    List<Long> selectActiveNegativeFeedbackMovieIds(@Param("userId") Long userId);
+
     List<RecommendationCandidateProjection> selectHotCandidates(
             @Param("scene") String scene,
             @Param("limit") int limit);

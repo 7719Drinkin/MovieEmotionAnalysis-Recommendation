@@ -71,6 +71,7 @@
 - 推荐反馈写入 `user_behavior_log`，其中 `EXPOSURE`、`CLICK` 属于被动反馈，默认不立即清理个人推荐缓存。
 - 首页推荐卡片和电影详情页相似推荐卡片已接入 `NOT_INTERESTED`、`ALREADY_WATCHED` 主动反馈入口，提交成功后前端从当前推荐列表中移除该电影。
 - `NOT_INTERESTED`、`ALREADY_WATCHED`、`FAVORITE` 属于会触发 `rec:user:{userId}:*` 清理的主动反馈。
+- 登录态请求热门推荐、个性化推荐、相似推荐时，后端会读取用户历史 `NOT_INTERESTED`、`ALREADY_WATCHED` 反馈并过滤对应电影；公开全局缓存仍只保存候选结果，不保存用户私有过滤结果。
 
 ## 6. 数据分析路由
 

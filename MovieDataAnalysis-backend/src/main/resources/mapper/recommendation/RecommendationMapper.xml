@@ -61,6 +61,16 @@
           AND status = 'ONLINE'
     </select>
 
+    <select id="selectActiveNegativeFeedbackMovieIds" resultType="long">
+        SELECT DISTINCT bl.target_id
+        FROM user_behavior_log bl
+        WHERE bl.user_id = #{userId}
+          AND bl.target_type = 'MOVIE'
+          AND bl.target_id IS NOT NULL
+          AND bl.behavior_type = 'RECOMMENDATION_FEEDBACK'
+          AND JSON_UNQUOTE(JSON_EXTRACT(bl.extra_json, '$.feedbackType')) IN ('NOT_INTERESTED', 'ALREADY_WATCHED')
+    </select>
+
     <select id="selectHotCandidates" resultMap="RecommendationCandidateProjectionResultMap">
         SELECT
             <include refid="CandidateBaseColumns"/>,

@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class RecommendationServiceImpl implements RecommendationService {
     private static final String TARGET_MOVIE = "MOVIE";
     private static final String TARGET_RECOMMENDATION = "RECOMMENDATION";
     private static final String BEHAVIOR_RECOMMENDATION_FEEDBACK = "RECOMMENDATION_FEEDBACK";
+    private static final int USER_FILTER_BUFFER = 12;
     private static final Set<String> HOT_SCENES = Set.of("HOME", "POPULAR", "HIGH_SCORE", "LATEST");
     private static final Set<String> FEEDBACK_TYPES = Set.of(
             "CLICK",
@@ -57,19 +59,21 @@ public class RecommendationServiceImpl implements RecommendationService {
     public List<RecommendationItemVO> listHotRecommendations(String scene, Integer limit) {
         String normalizedScene = normalizeScene(scene);
         int normalizedLimit = normalizeLimit(limit);
-        String cacheKey = hotRecommendationKey(normalizedScene, normalizedLimit);
+        Set<Long> excludedMovieIds = activeNegativeFeedbackMovieIds(currentUserService.currentUserIdOrNull());
+        int candidateLimit = candidateLimit(normalizedLimit, excludedMovieIds);
+        String cacheKey = hotRecommendationKey(normalizedScene, candidateLimit);
         List<RecommendationItemVO> cached = cacheClient.get(cacheKey);
         if (cached != null) {
-            return cached;
+            return filterAndLimit(cached, excludedMovieIds, normalizedLimit);
         }
 
         List<RecommendationItemVO> recommendations = recommendationMapper
-                .selectHotCandidates(normalizedScene, normalizedLimit)
+                .selectHotCandidates(normalizedScene, candidateLimit)
                 .stream()
                 .map(candidate -> toVO(candidate, hotReason(normalizedScene, candidate)))
                 .toList();
         cacheClient.put(cacheKey, recommendations, CacheTtlConstants.RECOMMENDATION);
-        return recommendations;
+        return filterAndLimit(recommendations, excludedMovieIds, normalizedLimit);
     }
 
     @Override
@@ -77,24 +81,27 @@ public class RecommendationServiceImpl implements RecommendationService {
     public List<RecommendationItemVO> listPersonalizedRecommendations(Integer limit) {
         long userId = currentUserService.requireCurrentUserId();
         int normalizedLimit = normalizeLimit(limit);
+        Set<Long> excludedMovieIds = activeNegativeFeedbackMovieIds(userId);
         String cacheKey = userRecommendationKey(userId, normalizedLimit);
         List<RecommendationItemVO> cached = cacheClient.get(cacheKey);
         if (cached != null) {
-            return cached;
+            return filterAndLimit(cached, excludedMovieIds, normalizedLimit);
         }
 
+        int candidateLimit = candidateLimit(normalizedLimit, excludedMovieIds);
         List<RecommendationItemVO> recommendations = recommendationMapper
-                .selectPersonalizedCandidates(userId, normalizedLimit)
+                .selectPersonalizedCandidates(userId, candidateLimit)
                 .stream()
                 .map(candidate -> toVO(candidate, personalizedReason(candidate)))
                 .toList();
         if (recommendations.isEmpty()) {
             recommendations = recommendationMapper
-                    .selectHotCandidates(DEFAULT_SCENE, normalizedLimit)
+                    .selectHotCandidates(DEFAULT_SCENE, candidateLimit)
                     .stream()
                     .map(candidate -> toVO(candidate, "行为数据不足，先按全站热门电影推荐"))
                     .toList();
         }
+        recommendations = filterAndLimit(recommendations, excludedMovieIds, normalizedLimit);
         cacheClient.put(cacheKey, recommendations, CacheTtlConstants.RECOMMENDATION);
         return recommendations;
     }
@@ -105,25 +112,55 @@ public class RecommendationServiceImpl implements RecommendationService {
         Long normalizedMovieId = normalizeMovieId(movieId);
         requireOnlineMovie(normalizedMovieId);
         int normalizedLimit = normalizeLimit(limit);
-        String cacheKey = similarRecommendationKey(normalizedMovieId, normalizedLimit);
+        Set<Long> excludedMovieIds = activeNegativeFeedbackMovieIds(currentUserService.currentUserIdOrNull());
+        int candidateLimit = candidateLimit(normalizedLimit, excludedMovieIds);
+        String cacheKey = similarRecommendationKey(normalizedMovieId, candidateLimit);
         List<RecommendationItemVO> cached = cacheClient.get(cacheKey);
         if (cached != null) {
-            return cached;
+            return filterAndLimit(cached, excludedMovieIds, normalizedLimit);
         }
 
         List<RecommendationItemVO> recommendations = recommendationMapper
-                .selectSimilarCandidates(normalizedMovieId, normalizedLimit)
+                .selectSimilarCandidates(normalizedMovieId, candidateLimit)
                 .stream()
                 .map(candidate -> toVO(candidate, similarReason(candidate)))
                 .toList();
         cacheClient.put(cacheKey, recommendations, CacheTtlConstants.RECOMMENDATION);
-        return recommendations;
+        return filterAndLimit(recommendations, excludedMovieIds, normalizedLimit);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<PlaylistCardVO> listFeaturedPlaylists(String scene, Integer limit) {
         return Collections.emptyList();
+    }
+
+    private Set<Long> activeNegativeFeedbackMovieIds(Long userId) {
+        if (userId == null) {
+            return Collections.emptySet();
+        }
+        List<Long> movieIds = recommendationMapper.selectActiveNegativeFeedbackMovieIds(userId);
+        if (movieIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        return new HashSet<>(movieIds);
+    }
+
+    private int candidateLimit(int normalizedLimit, Set<Long> excludedMovieIds) {
+        if (excludedMovieIds.isEmpty() || normalizedLimit >= MAX_LIMIT) {
+            return normalizedLimit;
+        }
+        return Math.min(MAX_LIMIT, normalizedLimit + USER_FILTER_BUFFER);
+    }
+
+    private List<RecommendationItemVO> filterAndLimit(
+            List<RecommendationItemVO> recommendations,
+            Set<Long> excludedMovieIds,
+            int limit) {
+        return recommendations.stream()
+                .filter(item -> !excludedMovieIds.contains(item.getMovieId()))
+                .limit(limit)
+                .toList();
     }
 
     @Override

@@ -79,6 +79,8 @@
 推荐：
 - Redis 中优先存“ID 列表 + 必要理由摘要”
 - 详情信息由后端按 ID 二次聚合，避免推荐缓存过大
+- `rec:hot:{scene}:{limit}`、`rec:similar:{movieId}:{limit}` 保存公开候选结果；登录用户的 `NOT_INTERESTED`、`ALREADY_WATCHED` 过滤在服务层返回前完成，不写入全局缓存。
+- `rec:user:{userId}:{limit}` 保存已按当前用户主动负反馈过滤后的个性化推荐结果；主动反馈变化后必须清理该用户个人推荐缓存。
 
 ### 5.4 分析图表缓存
 
@@ -144,7 +146,8 @@
 | 触发动作 | 需要删除的 Key |
 | --- | --- |
 | 推荐离线任务完成 | `rec:hot:*` `rec:user:{userId}:*` `rec:similar:{movieId}:*` `playlist:featured:*` |
-| 用户收藏、评分或主动推荐反馈变化 | `rec:user:{userId}:*` `rec:hot:*` |
+| 用户收藏或评分变化 | `rec:user:{userId}:*` `rec:hot:*` |
+| 用户主动推荐反馈变化 | `rec:user:{userId}:*` |
 | 电影评分汇总变化 | `rec:hot:*` `rec:similar:*` |
 | 用户详情浏览、推荐曝光、推荐点击 | 只写行为日志，不立即失效推荐缓存 |
 | 用户关键行为变更 | `rec:user:{userId}:*` |
