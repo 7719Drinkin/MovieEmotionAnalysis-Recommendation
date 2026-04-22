@@ -43,6 +43,7 @@
 | --- | --- | --- | --- | --- | --- |
 | GET | `/movies` | 公开 | 电影搜索和筛选 | `MoviePageQuery` | `ApiResponse<PageResponse<MovieCardVO>>` |
 | GET | `/movies/{movieId}` | 公开 | 获取电影详情 | `movieId` | `ApiResponse<MovieDetailVO>` |
+| POST | `/movies/{movieId}/views` | 公开 | 写入电影详情浏览行为 | `movieId` | `ApiResponse<Void>` |
 | GET | `/movies/{movieId}/credits` | 公开 | 获取演职员 | `movieId` | `ApiResponse<List<MovieCreditVO>>` |
 | GET | `/movies/{movieId}/media` | 公开 | 获取海报和剧照 | `movieId` | `ApiResponse<MovieMediaVO>` |
 | GET | `/genres` | 公开 | 获取类型字典 | 无 | `ApiResponse<List<GenreVO>>` |
@@ -67,7 +68,7 @@
 一期实现说明：
 - 热门推荐、个性化推荐、相似电影推荐已实现规则推荐第一版，并接入 Redis 缓存。
 - 推荐电影单接口保留路由契约，当前在电影单模块未实现前返回空列表。
-- 推荐反馈写入 `user_behavior_log`，用于后续刷新用户画像和离线推荐特征。
+- 推荐反馈写入 `user_behavior_log`，其中 `EXPOSURE`、`CLICK` 属于被动反馈，默认不立即清理个人推荐缓存。
 
 ## 6. 数据分析路由
 

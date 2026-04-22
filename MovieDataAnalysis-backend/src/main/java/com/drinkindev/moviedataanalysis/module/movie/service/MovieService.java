@@ -14,6 +14,8 @@ public interface MovieService {
 
     MovieDetailVO getMovieDetail(Long movieId);
 
+    void recordMovieView(Long movieId);
+
     List<MovieCreditVO> getMovieCredits(Long movieId);
 
     MovieMediaVO getMovieMedia(Long movieId);

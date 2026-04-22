@@ -13,6 +13,7 @@ const hotRecommendations = ref<RecommendationItemVO[]>([])
 const personalRecommendations = ref<RecommendationItemVO[]>([])
 const recommendationLoading = ref(false)
 const recommendationError = ref('')
+const reportedExposureKeys = new Set<string>()
 
 const metrics = [
   { label: '主数据来源', value: 'TMDb API', note: '中文参数 zh-CN' },
@@ -38,6 +39,8 @@ async function loadRecommendations() {
     } else {
       personalRecommendations.value = []
     }
+    reportRecommendationExposures(hotRecommendations.value, 'HOME_HOT')
+    reportRecommendationExposures(personalRecommendations.value, 'HOME_PERSONAL')
   } catch (error) {
     recommendationError.value = error instanceof Error ? error.message : '推荐结果加载失败'
   } finally {
@@ -59,6 +62,27 @@ function reportRecommendationClick(movie: RecommendationItemVO) {
     feedbackType: 'CLICK',
     targetMovieId: movie.movieId,
   }).catch(() => undefined)
+}
+
+function reportRecommendationExposures(items: RecommendationItemVO[], sceneCode: string) {
+  if (!authStore.isAuthenticated || items.length === 0) {
+    return
+  }
+  const tasks = items
+    .filter((item) => {
+      const key = `${sceneCode}:${item.movieId}`
+      if (reportedExposureKeys.has(key)) {
+        return false
+      }
+      reportedExposureKeys.add(key)
+      return true
+    })
+    .map((item) => submitRecommendationFeedback({
+      recommendationId: item.recommendationId,
+      feedbackType: 'EXPOSURE',
+      targetMovieId: item.movieId,
+    }))
+  void Promise.allSettled(tasks)
 }
 
 onMounted(() => {

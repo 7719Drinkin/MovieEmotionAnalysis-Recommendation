@@ -37,10 +37,15 @@ public class RecommendationServiceImpl implements RecommendationService {
     private static final Set<String> HOT_SCENES = Set.of("HOME", "POPULAR", "HIGH_SCORE", "LATEST");
     private static final Set<String> FEEDBACK_TYPES = Set.of(
             "CLICK",
+            "EXPOSURE",
             "NOT_INTERESTED",
             "ALREADY_WATCHED",
             "FAVORITE",
             "DETAIL_VIEW");
+    private static final Set<String> CACHE_EVICT_FEEDBACK_TYPES = Set.of(
+            "NOT_INTERESTED",
+            "ALREADY_WATCHED",
+            "FAVORITE");
 
     private final RecommendationMapper recommendationMapper;
     private final CurrentUserService currentUserService;
@@ -144,8 +149,10 @@ public class RecommendationServiceImpl implements RecommendationService {
                 targetMovieId == null ? recommendationId : targetMovieId,
                 TraceIdContext.getTraceId(),
                 feedbackExtraJson(recommendationId, feedbackType));
-        cacheClient.delete(RedisKeys.recommendationForUser(userId));
-        cacheClient.deleteAll(cacheClient.keys(RedisKeys.recommendationForUser(userId) + ":*"));
+        if (CACHE_EVICT_FEEDBACK_TYPES.contains(feedbackType)) {
+            cacheClient.delete(RedisKeys.recommendationForUser(userId));
+            cacheClient.deleteAll(cacheClient.keys(RedisKeys.recommendationForUser(userId) + ":*"));
+        }
     }
 
     private RecommendationItemVO toVO(RecommendationCandidateProjection candidate, String reason) {

@@ -121,7 +121,17 @@
                         WHEN 'FAVORITE_MOVIE' THEN 4.0
                         WHEN 'RATE_MOVIE' THEN 3.0
                         WHEN 'CREATE_REVIEW' THEN 2.5
-                        WHEN 'RECOMMENDATION_FEEDBACK' THEN 1.5
+                        WHEN 'VIEW_MOVIE' THEN 1.0
+                        WHEN 'RECOMMENDATION_FEEDBACK' THEN
+                            CASE JSON_UNQUOTE(JSON_EXTRACT(bl.extra_json, '$.feedbackType'))
+                                WHEN 'CLICK' THEN 1.5
+                                WHEN 'DETAIL_VIEW' THEN 1.0
+                                WHEN 'EXPOSURE' THEN 0.0
+                                WHEN 'NOT_INTERESTED' THEN -4.0
+                                WHEN 'ALREADY_WATCHED' THEN -2.0
+                                WHEN 'FAVORITE' THEN 4.0
+                                ELSE 0.5
+                            END
                         ELSE 1.0
                     END AS weight
                 FROM user_behavior_log bl
@@ -133,6 +143,7 @@
             INNER JOIN movie m_source ON m_source.id = ub.movie_id AND m_source.status = 'ONLINE'
             INNER JOIN movie_genre mg ON mg.movie_id = ub.movie_id
             GROUP BY mg.genre_id
+            HAVING SUM(ub.weight) != 0
         ),
         candidate_preference AS (
             SELECT

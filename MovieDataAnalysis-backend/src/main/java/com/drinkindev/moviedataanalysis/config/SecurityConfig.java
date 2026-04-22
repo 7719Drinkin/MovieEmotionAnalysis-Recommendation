@@ -65,6 +65,7 @@ public class SecurityConfig {
                                 "/api/v1/recommendations/hot",
                                 "/api/v1/recommendations/movies/*/similar",
                                 "/api/v1/recommendations/playlists/featured").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/movies/*/views").permitAll()
                         .requestMatchers("/api/v1/internal/task-callbacks/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/**").authenticated()

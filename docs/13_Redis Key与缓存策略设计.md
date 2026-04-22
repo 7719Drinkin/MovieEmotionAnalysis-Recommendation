@@ -144,10 +144,11 @@
 | 触发动作 | 需要删除的 Key |
 | --- | --- |
 | 推荐离线任务完成 | `rec:hot:*` `rec:user:{userId}:*` `rec:similar:{movieId}:*` `playlist:featured:*` |
-| 用户收藏、评分或推荐反馈变化 | `rec:user:{userId}:*` `rec:hot:*` |
+| 用户收藏、评分或主动推荐反馈变化 | `rec:user:{userId}:*` `rec:hot:*` |
 | 电影评分汇总变化 | `rec:hot:*` `rec:similar:*` |
-| 用户关键行为变更 | `rec:user:{userId}` |
-| 相似度模型重建完成 | `rec:similar:{movieId}` 批量失效 |
+| 用户详情浏览、推荐曝光、推荐点击 | 只写行为日志，不立即失效推荐缓存 |
+| 用户关键行为变更 | `rec:user:{userId}:*` |
+| 相似度模型重建完成 | `rec:similar:{movieId}:*` 批量失效 |
 
 ### 7.4 分析相关
 

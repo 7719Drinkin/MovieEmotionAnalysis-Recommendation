@@ -47,4 +47,13 @@ public interface MovieMapper {
     List<MovieCreditProjection> selectCreditsByMovieId(@Param("movieId") Long movieId);
 
     List<String> selectGalleryUrlsByMovieId(@Param("movieId") Long movieId);
+
+    int insertBehaviorLog(
+            @Param("id") Long id,
+            @Param("userId") Long userId,
+            @Param("behaviorType") String behaviorType,
+            @Param("targetType") String targetType,
+            @Param("targetId") Long targetId,
+            @Param("traceId") String traceId,
+            @Param("extraJson") String extraJson);
 }

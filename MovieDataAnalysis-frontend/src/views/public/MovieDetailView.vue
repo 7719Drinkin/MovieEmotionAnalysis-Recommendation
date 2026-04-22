@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createMovieReview, fetchMovieReviews, likeReview, unlikeReview, upsertMovieRating } from '@/api/community'
-import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia } from '@/api/movie'
+import { fetchMovieCredits, fetchMovieDetail, fetchMovieMedia, recordMovieView } from '@/api/movie'
 import { fetchSimilarMovies, submitRecommendationFeedback } from '@/api/recommendation'
 import { addMyFavorite, deleteMyFavorite } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +25,8 @@ const errorMessage = ref('')
 const actionMessage = ref('')
 const scoreInput = ref(8)
 const reviewContent = ref('')
+const reportedExposureKeys = new Set<string>()
+const reportedViewMovieIds = new Set<number>()
 
 async function loadMovieDetail() {
   const movieId = Number(route.params.movieId)
@@ -36,6 +38,7 @@ async function loadMovieDetail() {
   loading.value = true
   errorMessage.value = ''
   try {
+    await authStore.ensureLoaded()
     const [detail, creditList, mediaInfo, reviewPage, similarList] = await Promise.all([
       fetchMovieDetail(movieId),
       fetchMovieCredits(movieId),
@@ -48,6 +51,8 @@ async function loadMovieDetail() {
     media.value = mediaInfo
     reviews.value = reviewPage.records
     similarMovies.value = similarList
+    reportMovieView(movieId)
+    reportRecommendationExposures(movieId, similarList)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '电影详情加载失败'
   } finally {
@@ -205,8 +210,39 @@ function reportRecommendationClick(item: RecommendationItemVO) {
   }).catch(() => undefined)
 }
 
-onMounted(() => {
+function reportRecommendationExposures(sourceMovieId: number, items: RecommendationItemVO[]) {
+  if (!authStore.isAuthenticated || items.length === 0) {
+    return
+  }
+  const tasks = items
+    .filter((item) => {
+      const key = `SIMILAR:${sourceMovieId}:${item.movieId}`
+      if (reportedExposureKeys.has(key)) {
+        return false
+      }
+      reportedExposureKeys.add(key)
+      return true
+    })
+    .map((item) => submitRecommendationFeedback({
+      recommendationId: item.recommendationId,
+      feedbackType: 'EXPOSURE',
+      targetMovieId: item.movieId,
+    }))
+  void Promise.allSettled(tasks)
+}
+
+function reportMovieView(movieId: number) {
+  if (reportedViewMovieIds.has(movieId)) {
+    return
+  }
+  reportedViewMovieIds.add(movieId)
+  void recordMovieView(movieId).catch(() => undefined)
+}
+
+watch(() => route.params.movieId, () => {
   void loadMovieDetail()
+}, {
+  immediate: true,
 })
 </script>
 

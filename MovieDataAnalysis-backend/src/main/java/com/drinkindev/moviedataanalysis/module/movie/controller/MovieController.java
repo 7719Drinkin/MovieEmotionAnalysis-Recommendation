@@ -13,6 +13,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -52,6 +53,12 @@ public class MovieController {
     @GetMapping("/{movieId}")
     public ApiResponse<MovieDetailVO> getMovieDetail(@PathVariable Long movieId) {
         return ApiResponse.success(movieService.getMovieDetail(movieId));
+    }
+
+    @PostMapping("/{movieId}/views")
+    public ApiResponse<Void> recordMovieView(@PathVariable Long movieId) {
+        movieService.recordMovieView(movieId);
+        return ApiResponse.success();
     }
 
     @GetMapping("/{movieId}/credits")

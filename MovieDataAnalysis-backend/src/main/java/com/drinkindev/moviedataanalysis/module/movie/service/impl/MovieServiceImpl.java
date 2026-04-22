@@ -4,6 +4,8 @@ import com.drinkindev.moviedataanalysis.common.enums.ErrorCode;
 import com.drinkindev.moviedataanalysis.common.exception.BusinessException;
 import com.drinkindev.moviedataanalysis.common.page.PageRequest;
 import com.drinkindev.moviedataanalysis.common.page.PageResponse;
+import com.drinkindev.moviedataanalysis.common.util.IdGenerator;
+import com.drinkindev.moviedataanalysis.common.util.TraceIdContext;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
@@ -34,10 +36,13 @@ public class MovieServiceImpl implements MovieService {
     private static final String DEFAULT_SORT_BY = "updatedAt";
     private static final String DEFAULT_SORT_DIRECTION = "DESC";
     private static final String STATUS_ONLINE = "ONLINE";
+    private static final String BEHAVIOR_VIEW_MOVIE = "VIEW_MOVIE";
+    private static final String TARGET_MOVIE = "MOVIE";
 
     private final MovieMapper movieMapper;
     private final CacheClient cacheClient;
     private final CurrentUserContext currentUserContext;
+    private final IdGenerator idGenerator;
 
     @Override
     @Transactional(readOnly = true)
@@ -94,6 +99,21 @@ public class MovieServiceImpl implements MovieService {
             cacheClient.put(cacheKey, detail, CacheTtlConstants.MOVIE_DETAIL);
         }
         return detail;
+    }
+
+    @Override
+    @Transactional
+    public void recordMovieView(Long movieId) {
+        requireOnlineMovie(movieId);
+        Long currentUserId = currentUserContext.currentUserId().orElse(null);
+        movieMapper.insertBehaviorLog(
+                idGenerator.nextId(),
+                currentUserId,
+                BEHAVIOR_VIEW_MOVIE,
+                TARGET_MOVIE,
+                movieId,
+                TraceIdContext.getTraceId(),
+                "{\"source\":\"movie_detail\"}");
     }
 
     @Override
