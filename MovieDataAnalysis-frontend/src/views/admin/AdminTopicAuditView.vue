@@ -141,11 +141,11 @@ function statusText(status: string) {
 }
 
 function statusClass(status: string) {
-  if (status === 'APPROVED') return 'bg-emerald-100 text-emerald-800'
-  if (status === 'PENDING') return 'bg-blue-100 text-blue-800'
-  if (status === 'REJECTED') return 'bg-orange-100 text-orange-800'
-  if (status === 'DELETED') return 'bg-red-100 text-red-800'
-  return 'bg-slate-100 text-slate-700'
+  if (status === 'APPROVED') return 'deck-status-ok'
+  if (status === 'PENDING') return 'deck-status-warn'
+  if (status === 'REJECTED') return 'deck-status-neutral'
+  if (status === 'DELETED') return 'deck-status-danger'
+  return 'deck-status-neutral'
 }
 
 onMounted(() => {
@@ -155,33 +155,27 @@ onMounted(() => {
 
 <template>
   <section
-    class="space-y-5"
+    class="deck-workspace"
     data-e2e="topic-audit-page"
   >
-    <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface-strong)] p-6 shadow-[0_18px_60px_rgba(120,53,15,0.08)]">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">Topic Audit</p>
-          <h2 class="mt-3 text-3xl font-semibold text-slate-900">话题与回复审核管理</h2>
-          <p class="mt-4 max-w-2xl text-sm leading-7 text-[var(--app-muted)]">
-            用户发布的话题和回复默认进入待审核状态，管理员通过后才会进入公开社区列表。
-          </p>
-        </div>
-        <RouterLink
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white"
-          to="/admin"
-        >
-          返回管理首页
-        </RouterLink>
-      </div>
-    </div>
+    <aside class="deck-sidebar p-5">
+      <p class="deck-kicker">Topic Audit</p>
+      <h2 class="mt-3 deck-heading">话题与回复审核</h2>
+      <p class="mt-4 deck-copy">
+        话题和回复默认进入待审核，管理员通过后才会进入公开社区列表。
+      </p>
+      <RouterLink
+        class="deck-button deck-button-muted mt-5 w-full"
+        to="/admin"
+      >
+        返回管理首页
+      </RouterLink>
 
-    <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-      <div class="flex flex-wrap gap-2">
+      <div class="mt-6 grid grid-cols-2 gap-2">
         <button
           :class="[
-            'rounded-2xl px-4 py-2 text-sm font-semibold transition',
-            activeTab === 'topics' ? 'bg-slate-950 text-white' : 'bg-white/80 text-slate-700 hover:bg-white',
+            'deck-button px-3 py-2 text-sm',
+            activeTab === 'topics' ? 'deck-button-primary' : 'deck-button-muted',
           ]"
           type="button"
           @click="switchTab('topics')"
@@ -190,8 +184,8 @@ onMounted(() => {
         </button>
         <button
           :class="[
-            'rounded-2xl px-4 py-2 text-sm font-semibold transition',
-            activeTab === 'comments' ? 'bg-slate-950 text-white' : 'bg-white/80 text-slate-700 hover:bg-white',
+            'deck-button px-3 py-2 text-sm',
+            activeTab === 'comments' ? 'deck-button-primary' : 'deck-button-muted',
           ]"
           type="button"
           @click="switchTab('comments')"
@@ -200,10 +194,10 @@ onMounted(() => {
         </button>
       </div>
 
-      <div class="mt-4 grid gap-3 md:grid-cols-[180px_1fr_auto]">
+      <div class="mt-4 space-y-3">
         <select
           v-model="auditStatus"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+          class="deck-input"
         >
           <option
             v-for="option in statusOptions"
@@ -215,13 +209,13 @@ onMounted(() => {
         </select>
         <input
           v-model="keyword"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+          class="deck-input"
           placeholder="按标题、内容或用户搜索"
           type="search"
           @keyup.enter="loadAudits(1)"
         >
         <button
-          class="rounded-2xl bg-[var(--app-accent-strong)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+          class="deck-button deck-button-primary w-full"
           :disabled="loading"
           type="button"
           @click="loadAudits(1)"
@@ -229,17 +223,29 @@ onMounted(() => {
           {{ loading ? '加载中...' : '查询' }}
         </button>
       </div>
-    </div>
+      <div class="rail-stat mt-6">
+        <p class="deck-kicker text-[0.6rem]">Total</p>
+        <p class="rail-number mt-2 text-neutral-950">{{ currentPage.total }}</p>
+        <p class="mt-1 text-sm text-[var(--app-muted)]">条审核记录</p>
+      </div>
+    </aside>
+
+    <div class="space-y-4">
+      <section class="deck-panel-strong p-5 sm:p-6">
+        <p class="deck-kicker">Moderation</p>
+        <h3 class="mt-2 text-3xl font-black text-neutral-950">内容审核队列</h3>
+        <p class="mt-3 deck-copy">侧栏切换话题/回复，主区保持同一审核节奏。</p>
+      </section>
 
     <p
       v-if="errorMessage"
-      class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="deck-alert deck-alert-error"
     >
       {{ errorMessage }}
     </p>
     <p
       v-if="actionMessage"
-      class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+      class="deck-alert deck-alert-success"
     >
       {{ actionMessage }}
     </p>
@@ -280,10 +286,10 @@ onMounted(() => {
         <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span :class="['rounded-full px-3 py-1 text-xs font-semibold', statusClass(topic.auditStatus)]">
+              <span :class="['deck-status', statusClass(topic.auditStatus)]">
                 {{ statusText(topic.auditStatus) }}
               </span>
-              <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              <span class="deck-status deck-status-neutral">
                 {{ topic.status }}
               </span>
               <span class="text-xs text-[var(--app-muted)]">#{{ topic.topicId }}</span>
@@ -304,13 +310,13 @@ onMounted(() => {
           <div class="w-full shrink-0 xl:w-80">
             <textarea
               v-model="remarks[`topic-${topic.topicId}`]"
-              class="min-h-24 w-full rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+              class="deck-input min-h-24"
               maxlength="500"
               placeholder="审核备注，可选"
             ></textarea>
             <div class="mt-3 grid grid-cols-3 gap-2">
               <button
-                class="rounded-2xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="deck-button deck-button-success px-3 py-2 text-sm"
                 :disabled="actingKey === `topic-${topic.topicId}` || topic.auditStatus === 'APPROVED'"
                 type="button"
                 @click="submitTopicAction(topic, 'approve')"
@@ -318,7 +324,7 @@ onMounted(() => {
                 通过
               </button>
               <button
-                class="rounded-2xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                class="deck-button deck-button-warning px-3 py-2 text-sm"
                 :disabled="actingKey === `topic-${topic.topicId}` || topic.auditStatus === 'REJECTED'"
                 type="button"
                 @click="submitTopicAction(topic, 'reject')"
@@ -326,7 +332,7 @@ onMounted(() => {
                 驳回
               </button>
               <button
-                class="rounded-2xl bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="deck-button deck-button-danger px-3 py-2 text-sm"
                 :disabled="actingKey === `topic-${topic.topicId}` || topic.auditStatus === 'DELETED'"
                 type="button"
                 @click="submitTopicAction(topic, 'delete')"
@@ -352,7 +358,7 @@ onMounted(() => {
         <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span :class="['rounded-full px-3 py-1 text-xs font-semibold', statusClass(comment.auditStatus)]">
+              <span :class="['deck-status', statusClass(comment.auditStatus)]">
                 {{ statusText(comment.auditStatus) }}
               </span>
               <span class="text-xs text-[var(--app-muted)]">#{{ comment.commentId }}</span>
@@ -373,13 +379,13 @@ onMounted(() => {
           <div class="w-full shrink-0 xl:w-80">
             <textarea
               v-model="remarks[`comment-${comment.commentId}`]"
-              class="min-h-24 w-full rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+              class="deck-input min-h-24"
               maxlength="500"
               placeholder="审核备注，可选"
             ></textarea>
             <div class="mt-3 grid grid-cols-3 gap-2">
               <button
-                class="rounded-2xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="deck-button deck-button-success px-3 py-2 text-sm"
                 :disabled="actingKey === `comment-${comment.commentId}` || comment.auditStatus === 'APPROVED'"
                 type="button"
                 @click="submitCommentAction(comment, 'approve')"
@@ -387,7 +393,7 @@ onMounted(() => {
                 通过
               </button>
               <button
-                class="rounded-2xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                class="deck-button deck-button-warning px-3 py-2 text-sm"
                 :disabled="actingKey === `comment-${comment.commentId}` || comment.auditStatus === 'REJECTED'"
                 type="button"
                 @click="submitCommentAction(comment, 'reject')"
@@ -395,7 +401,7 @@ onMounted(() => {
                 驳回
               </button>
               <button
-                class="rounded-2xl bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="deck-button deck-button-danger px-3 py-2 text-sm"
                 :disabled="actingKey === `comment-${comment.commentId}` || comment.auditStatus === 'DELETED'"
                 type="button"
                 @click="submitCommentAction(comment, 'delete')"
@@ -428,6 +434,7 @@ onMounted(() => {
           下一页
         </button>
       </div>
+    </div>
     </div>
   </section>
 </template>

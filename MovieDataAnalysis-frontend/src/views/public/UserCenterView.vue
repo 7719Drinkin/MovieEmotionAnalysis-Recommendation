@@ -207,64 +207,79 @@ onMounted(() => {
 
 <template>
   <section
-    class="space-y-5"
+    class="deck-workspace"
     data-e2e="user-center-page"
   >
-    <div class="overflow-hidden rounded-[34px] border border-[var(--app-border)] bg-slate-950 shadow-[0_24px_90px_rgba(15,23,42,0.16)]">
-      <div class="grid gap-6 p-6 text-white lg:grid-cols-[1fr_0.72fr] lg:p-8">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.34em] text-amber-200">User Workspace</p>
-          <h2 class="mt-4 text-4xl font-semibold">个人中心</h2>
-          <p class="mt-5 max-w-2xl text-sm leading-7 text-slate-300">
-            管理个人资料、查看自己的评分与评论审核状态。密码修改成功后，当前 JWT 会写入 Redis 黑名单，前端会清空会话并要求重新登录。
-          </p>
-        </div>
-        <div class="rounded-[28px] border border-white/10 bg-white/10 p-5 backdrop-blur">
-          <div class="flex items-center gap-4">
-            <img
-              v-if="profile?.avatarUrl"
-              :alt="profile.nickname"
-              class="h-16 w-16 rounded-3xl object-cover"
-              :src="profile.avatarUrl"
-            >
-            <div
-              v-else
-              class="flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-300 text-2xl font-semibold text-slate-950"
-            >
-              {{ profileInitial }}
-            </div>
-            <div>
-              <p class="text-lg font-semibold">{{ profile?.nickname || authStore.user?.nickname || '当前用户' }}</p>
-              <p class="text-sm text-slate-300">{{ profile?.username }} · {{ profile?.roleCode }}</p>
-            </div>
+    <aside class="deck-sidebar-dark deck-sidebar p-5">
+      <p class="deck-kicker text-stone-400">User Workspace</p>
+      <h2 class="mt-3 font-[var(--font-display)] text-5xl font-black uppercase leading-none tracking-[-0.04em] text-stone-50">
+        个人中心
+      </h2>
+      <p class="mt-4 text-sm leading-7 text-stone-300">
+        管理资料、查看评分与评论审核状态。修改密码后当前 JWT 会写入 Redis 黑名单。
+      </p>
+      <div class="mt-6 rounded-[24px] border border-white/10 bg-white/[0.06] p-4">
+        <div class="flex items-center gap-4">
+          <img
+            v-if="profile?.avatarUrl"
+            :alt="profile.nickname"
+            class="h-16 w-16 rounded-[22px] object-cover"
+            :src="profile.avatarUrl"
+          >
+          <div
+            v-else
+            class="flex h-16 w-16 items-center justify-center rounded-[22px] bg-amber-300 text-2xl font-black text-neutral-950"
+          >
+            {{ profileInitial }}
           </div>
-          <div class="mt-5 grid grid-cols-3 gap-3 text-center">
-            <div class="rounded-2xl bg-white/10 p-3">
-              <p class="text-2xl font-semibold">{{ profile?.reviewCount ?? 0 }}</p>
-              <p class="mt-1 text-xs text-slate-300">评论</p>
-            </div>
-            <div class="rounded-2xl bg-white/10 p-3">
-              <p class="text-2xl font-semibold">{{ profile?.ratingCount ?? 0 }}</p>
-              <p class="mt-1 text-xs text-slate-300">评分</p>
-            </div>
-            <div class="rounded-2xl bg-white/10 p-3">
-              <p class="text-2xl font-semibold">{{ profile?.favoriteCount ?? 0 }}</p>
-              <p class="mt-1 text-xs text-slate-300">收藏</p>
-            </div>
+          <div class="min-w-0">
+            <p class="truncate text-lg font-black text-stone-50">{{ profile?.nickname || authStore.user?.nickname || '当前用户' }}</p>
+            <p class="mt-1 text-sm text-stone-400">{{ profile?.username }} · {{ profile?.roleCode }}</p>
+          </div>
+        </div>
+        <div class="mt-5 grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-[18px] bg-white/[0.08] p-3">
+            <p class="text-2xl font-black text-amber-200">{{ profile?.reviewCount ?? 0 }}</p>
+            <p class="mt-1 text-xs text-stone-400">评论</p>
+          </div>
+          <div class="rounded-[18px] bg-white/[0.08] p-3">
+            <p class="text-2xl font-black text-amber-200">{{ profile?.ratingCount ?? 0 }}</p>
+            <p class="mt-1 text-xs text-stone-400">评分</p>
+          </div>
+          <div class="rounded-[18px] bg-white/[0.08] p-3">
+            <p class="text-2xl font-black text-amber-200">{{ profile?.favoriteCount ?? 0 }}</p>
+            <p class="mt-1 text-xs text-stone-400">收藏</p>
           </div>
         </div>
       </div>
-    </div>
+      <button
+        class="deck-button deck-button-warning mt-5 w-full"
+        :disabled="loading"
+        type="button"
+        @click="loadAll"
+      >
+        {{ loading ? '刷新中...' : '刷新个人数据' }}
+      </button>
+    </aside>
+
+    <div class="space-y-4">
+      <section class="deck-panel-strong p-5 sm:p-6">
+        <p class="deck-kicker">Account Console</p>
+        <h3 class="mt-2 deck-heading">资料、互动记录与安全设置</h3>
+        <p class="mt-3 deck-copy">
+          右侧工作区按维护、评论、评分、收藏分组，保持个人数据查看路径清晰。
+        </p>
+      </section>
 
     <p
       v-if="errorMessage"
-      class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="deck-alert deck-alert-error"
     >
       {{ errorMessage }}
     </p>
     <p
       v-if="successMessage"
-      class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+      class="deck-alert deck-alert-success"
     >
       {{ successMessage }}
     </p>
@@ -599,6 +614,7 @@ onMounted(() => {
           </div>
         </section>
       </div>
+    </div>
     </div>
   </section>
 </template>

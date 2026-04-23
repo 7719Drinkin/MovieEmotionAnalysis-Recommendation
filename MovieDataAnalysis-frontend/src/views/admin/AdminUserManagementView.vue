@@ -174,14 +174,14 @@ function roleText(value: string) {
 }
 
 function statusClass(value: string) {
-  if (value === 'ACTIVE') return 'bg-emerald-100 text-emerald-800'
-  if (value === 'DISABLED') return 'bg-red-100 text-red-800'
-  if (value === 'LOCKED') return 'bg-orange-100 text-orange-800'
-  return 'bg-slate-100 text-slate-700'
+  if (value === 'ACTIVE') return 'deck-status-ok'
+  if (value === 'DISABLED') return 'deck-status-danger'
+  if (value === 'LOCKED') return 'deck-status-warn'
+  return 'deck-status-neutral'
 }
 
 function roleClass(value: string) {
-  return value === 'ADMIN' ? 'bg-slate-950 text-white' : 'bg-amber-100 text-amber-900'
+  return value === 'ADMIN' ? 'deck-status-warn' : 'deck-status-neutral'
 }
 
 function formatTarget(behavior: UserBehaviorVO) {
@@ -196,39 +196,33 @@ onMounted(() => {
 
 <template>
   <section
-    class="space-y-5"
+    class="deck-workspace"
     data-e2e="admin-users-page"
   >
-    <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface-strong)] p-6 shadow-[0_18px_60px_rgba(120,53,15,0.08)]">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">User Governance</p>
-          <h2 class="mt-3 text-3xl font-semibold text-slate-900">用户管理与行为追踪</h2>
-          <p class="mt-4 max-w-2xl text-sm leading-7 text-[var(--app-muted)]">
-            管理员可检索用户、查看账号画像与行为轨迹，并对账号状态和角色进行可审计变更。
-          </p>
-        </div>
-        <RouterLink
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white"
-          to="/admin"
-        >
-          返回管理首页
-        </RouterLink>
-      </div>
-    </div>
+    <aside class="deck-sidebar p-5">
+      <p class="deck-kicker">User Governance</p>
+      <h2 class="mt-3 deck-heading">用户管理与行为追踪</h2>
+      <p class="mt-4 deck-copy">
+        检索用户、查看账号画像与行为轨迹，并对账号状态和角色进行可审计变更。
+      </p>
+      <RouterLink
+        class="deck-button deck-button-muted mt-5 w-full"
+        to="/admin"
+      >
+        返回管理首页
+      </RouterLink>
 
-    <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-      <div class="grid gap-3 lg:grid-cols-[1fr_150px_150px_auto]">
+      <div class="mt-6 space-y-3">
         <input
           v-model="keyword"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+          class="deck-input"
           placeholder="按用户 ID、用户名、昵称、邮箱或手机号搜索"
           type="search"
           @keyup.enter="loadUsers(1)"
         >
         <select
           v-model="status"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+          class="deck-input"
         >
           <option
             v-for="option in statusOptions"
@@ -240,7 +234,7 @@ onMounted(() => {
         </select>
         <select
           v-model="roleCode"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+          class="deck-input"
         >
           <option
             v-for="option in roleOptions"
@@ -251,7 +245,7 @@ onMounted(() => {
           </option>
         </select>
         <button
-          class="rounded-2xl bg-[var(--app-accent-strong)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+          class="deck-button deck-button-primary w-full"
           :disabled="loading"
           type="button"
           @click="loadUsers(1)"
@@ -259,17 +253,29 @@ onMounted(() => {
           {{ loading ? '加载中...' : '查询用户' }}
         </button>
       </div>
-    </div>
+      <div class="rail-stat mt-6">
+        <p class="deck-kicker text-[0.6rem]">Users</p>
+        <p class="rail-number mt-2 text-neutral-950">{{ page.total }}</p>
+        <p class="mt-1 text-sm text-[var(--app-muted)]">位用户</p>
+      </div>
+    </aside>
+
+    <div class="space-y-4">
+      <section class="deck-panel-strong p-5 sm:p-6">
+        <p class="deck-kicker">Account Ops</p>
+        <h3 class="mt-2 text-3xl font-black text-neutral-950">账号治理工作台</h3>
+        <p class="mt-3 deck-copy">用户列表、状态变更、角色调整和行为轨迹在同一页面完成。</p>
+      </section>
 
     <p
       v-if="errorMessage"
-      class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="deck-alert deck-alert-error"
     >
       {{ errorMessage }}
     </p>
     <p
       v-if="actionMessage"
-      class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+      class="deck-alert deck-alert-success"
     >
       {{ actionMessage }}
     </p>
@@ -311,10 +317,10 @@ onMounted(() => {
                 @click="selectUser(user.userId)"
               >
                 <div class="flex flex-wrap items-center gap-2">
-                  <span :class="['rounded-full px-3 py-1 text-xs font-semibold', statusClass(user.status)]">
+                  <span :class="['deck-status', statusClass(user.status)]">
                     {{ statusText(user.status) }}
                   </span>
-                  <span :class="['rounded-full px-3 py-1 text-xs font-semibold', roleClass(user.roleCode)]">
+                  <span :class="['deck-status', roleClass(user.roleCode)]">
                     {{ roleText(user.roleCode) }}
                   </span>
                   <span class="text-xs text-[var(--app-muted)]">#{{ user.userId }}</span>
@@ -333,13 +339,13 @@ onMounted(() => {
               <div class="w-full shrink-0 space-y-3 lg:w-72">
                 <input
                   v-model="reasonDrafts[String(user.userId)]"
-                  class="w-full rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-3 text-sm text-slate-800 outline-none focus:border-amber-400"
+                  class="deck-input"
                   placeholder="操作原因，将写入审计日志"
                   type="text"
                 >
                 <div class="grid grid-cols-2 gap-2">
                   <button
-                    class="rounded-2xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="deck-button deck-button-success px-3 py-2 text-sm"
                     :disabled="actionUserId === user.userId || user.status === 'ACTIVE'"
                     type="button"
                     @click="submitStatus(user, 'ACTIVE')"
@@ -347,7 +353,7 @@ onMounted(() => {
                     启用
                   </button>
                   <button
-                    class="rounded-2xl bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="deck-button deck-button-danger px-3 py-2 text-sm"
                     :disabled="actionUserId === user.userId || user.status === 'DISABLED'"
                     type="button"
                     @click="submitStatus(user, 'DISABLED')"
@@ -358,13 +364,13 @@ onMounted(() => {
                 <div class="grid grid-cols-[1fr_auto] gap-2">
                   <select
                     v-model="roleDrafts[String(user.userId)]"
-                    class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-3 py-2 text-sm text-slate-800 outline-none focus:border-amber-400"
+                    class="deck-input py-2"
                   >
                     <option value="USER">普通用户</option>
                     <option value="ADMIN">管理员</option>
                   </select>
                   <button
-                    class="rounded-2xl bg-slate-950 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="deck-button deck-button-primary px-3 py-2 text-sm"
                     :disabled="actionUserId === user.userId || roleDrafts[String(user.userId)] === user.roleCode"
                     type="button"
                     @click="submitRole(user)"
@@ -523,6 +529,7 @@ onMounted(() => {
           </div>
         </section>
       </aside>
+    </div>
     </div>
   </section>
 </template>

@@ -59,34 +59,38 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-5">
-    <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface-strong)] p-6">
-      <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">Movies</p>
-      <div class="mt-3 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 class="text-3xl font-semibold text-slate-900">电影资源已经接入真实后端查询。</h2>
-          <p class="mt-4 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
-            当前页面读取 `/movies` 与 `/genres`。当 Python ETL 完成 TMDb 同步后，电影卡片会直接展示入库数据。
-          </p>
+  <section class="deck-workspace">
+    <aside class="deck-sidebar p-5">
+      <p class="deck-kicker">Movie Archive</p>
+      <h2 class="mt-3 deck-heading">电影资源</h2>
+      <p class="mt-4 deck-copy">
+        读取 `/movies` 与 `/genres`。TMDb 同步完成后，筛选与排序会直接作用于入库电影数据。
+      </p>
+
+      <div class="mt-6 grid gap-3">
+        <div class="rail-stat">
+          <p class="deck-kicker text-[0.6rem]">Total</p>
+          <p class="rail-number mt-2 text-neutral-950">{{ total }}</p>
+          <p class="mt-1 text-sm text-[var(--app-muted)]">部电影</p>
         </div>
-        <div class="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          共 {{ total }} 部电影
+        <div class="rail-stat">
+          <p class="deck-kicker text-[0.6rem]">Genre</p>
+          <p class="mt-2 text-2xl font-black text-neutral-950">{{ genres.length }}</p>
+          <p class="mt-1 text-sm text-[var(--app-muted)]">个类型可筛选</p>
         </div>
       </div>
-    </div>
 
-    <div class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-      <div class="grid gap-3 lg:grid-cols-[1.4fr_1fr_1fr_auto_auto]">
+      <div class="mt-6 space-y-3">
         <input
           v-model.trim="keyword"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/90 px-4 py-3 text-sm outline-none transition focus:border-amber-400"
+          class="deck-input"
           placeholder="搜索电影标题、原名或简介"
           type="search"
           @keyup.enter="loadMovies(1)"
         >
         <select
           v-model.number="selectedGenreId"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/90 px-4 py-3 text-sm outline-none transition focus:border-amber-400"
+          class="deck-input"
         >
           <option :value="undefined">全部类型</option>
           <option
@@ -99,7 +103,7 @@ onMounted(() => {
         </select>
         <select
           v-model="sortBy"
-          class="rounded-2xl border border-[var(--app-border)] bg-white/90 px-4 py-3 text-sm outline-none transition focus:border-amber-400"
+          class="deck-input"
         >
           <option value="updatedAt">最近更新</option>
           <option value="releaseYear">上映年份</option>
@@ -108,113 +112,128 @@ onMounted(() => {
           <option value="title">标题</option>
         </select>
         <button
-          class="rounded-2xl bg-[var(--app-accent-strong)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--app-accent)]"
+          class="deck-button deck-button-primary w-full"
           type="button"
           @click="loadMovies(1)"
         >
           查询
         </button>
         <button
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white"
+          class="deck-button deck-button-muted w-full"
           type="button"
           @click="resetFilters"
         >
           重置
         </button>
       </div>
-    </div>
+    </aside>
 
-    <p
-      v-if="errorMessage"
-      class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-    >
-      {{ errorMessage }}
-    </p>
-
-    <div
-      v-if="loading"
-      class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-8 text-center text-sm text-[var(--app-muted)]"
-    >
-      正在加载电影数据...
-    </div>
-
-    <div
-      v-else-if="movies.length === 0"
-      class="rounded-[28px] border border-dashed border-amber-300 bg-amber-50/70 p-8 text-center text-sm text-amber-900"
-    >
-      暂无电影数据。请先在管理后台触发 TMDb 同步任务。
-    </div>
-
-    <div
-      v-else
-      class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
-    >
-      <RouterLink
-        v-for="movie in movies"
-        :key="movie.movieId"
-        class="overflow-hidden rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] shadow-[0_18px_60px_rgba(120,53,15,0.08)]"
-        :to="`/movies/${movie.movieId}`"
-      >
-        <div class="grid grid-cols-[112px_1fr] gap-4 p-4">
-          <div class="h-40 overflow-hidden rounded-2xl bg-slate-200">
-            <img
-              v-if="movie.posterUrl"
-              :alt="movie.title"
-              :src="movie.posterUrl"
-              class="h-full w-full object-cover"
-            >
-            <div
-              v-else
-              class="flex h-full w-full items-center justify-center bg-slate-900 text-sm font-semibold text-white"
-            >
-              No Poster
-            </div>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-start justify-between gap-3">
-              <h3 class="line-clamp-2 text-lg font-semibold text-slate-900">{{ movie.title }}</h3>
-              <span class="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
-                {{ formatScore(movie.avgScore) }}
-              </span>
-            </div>
-            <p class="mt-2 text-xs uppercase tracking-[0.2em] text-[var(--app-muted)]">
-              {{ movie.releaseYear ?? '未知年份' }}
-            </p>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <span
-                v-for="genre in movie.genreNames"
-                :key="genre"
-                class="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900"
-              >
-                {{ genre }}
-              </span>
-            </div>
-            <p class="mt-3 line-clamp-3 text-sm leading-6 text-[var(--app-muted)]">
-              {{ movie.summary || '暂无简介' }}
+    <div class="space-y-4">
+      <section class="deck-panel-strong p-5 sm:p-6">
+        <div class="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p class="deck-kicker">Search Result</p>
+            <h3 class="mt-2 text-3xl font-black text-neutral-950">电影资源已经接入真实后端查询。</h3>
+            <p class="mt-3 max-w-3xl deck-copy">
+              侧栏负责筛选，右侧专注展示结果。视觉保持中性，让海报和评分成为主要信息。
             </p>
           </div>
+          <span class="deck-status deck-status-warn">第 {{ pageNo }} 页</span>
         </div>
-      </RouterLink>
-    </div>
+      </section>
 
-    <div class="flex items-center justify-between rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] p-4">
-      <button
-        class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="pageNo <= 1 || loading"
-        type="button"
-        @click="loadMovies(pageNo - 1)"
+      <p
+        v-if="errorMessage"
+        class="deck-alert deck-alert-error"
       >
-        上一页
-      </button>
-      <span class="text-sm text-[var(--app-muted)]">第 {{ pageNo }} 页</span>
-      <button
-        class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="pageNo * pageSize >= total || loading"
-        type="button"
-        @click="loadMovies(pageNo + 1)"
+        {{ errorMessage }}
+      </p>
+
+      <div
+        v-if="loading"
+        class="deck-panel p-8 text-center text-sm text-[var(--app-muted)]"
       >
-        下一页
-      </button>
+        正在加载电影数据...
+      </div>
+
+      <div
+        v-else-if="movies.length === 0"
+        class="deck-panel border-dashed border-amber-400/50 p-8 text-center text-sm text-[var(--app-muted)]"
+      >
+        暂无电影数据。请先在管理后台触发 TMDb 同步任务。
+      </div>
+
+      <div
+        v-else
+        class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3"
+      >
+        <RouterLink
+          v-for="movie in movies"
+          :key="movie.movieId"
+          class="deck-card group overflow-hidden hover:-translate-y-1 hover:border-amber-500/40 hover:bg-white/90"
+          :to="`/movies/${movie.movieId}`"
+        >
+          <div class="grid grid-cols-[104px_1fr] gap-4 p-4">
+            <div class="h-40 overflow-hidden rounded-[18px] bg-neutral-900">
+              <img
+                v-if="movie.posterUrl"
+                :alt="movie.title"
+                :src="movie.posterUrl"
+                class="h-full w-full object-cover grayscale-[10%] transition duration-300 group-hover:scale-105 group-hover:grayscale-0"
+              >
+              <div
+                v-else
+                class="flex h-full w-full items-center justify-center bg-neutral-900 text-sm font-black text-stone-100"
+              >
+                No Poster
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="line-clamp-2 text-lg font-black leading-snug text-neutral-950">{{ movie.title }}</h3>
+                <span class="rounded-full bg-neutral-950 px-3 py-1 font-[var(--font-mono)] text-xs font-black text-amber-200">
+                  {{ formatScore(movie.avgScore) }}
+                </span>
+              </div>
+              <p class="mt-2 deck-kicker text-[0.58rem]">
+                {{ movie.releaseYear ?? '未知年份' }}
+              </p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <span
+                  v-for="genre in movie.genreNames"
+                  :key="genre"
+                  class="deck-status deck-status-neutral"
+                >
+                  {{ genre }}
+                </span>
+              </div>
+              <p class="mt-3 line-clamp-3 text-sm leading-6 text-[var(--app-muted)]">
+                {{ movie.summary || '暂无简介' }}
+              </p>
+            </div>
+          </div>
+        </RouterLink>
+      </div>
+
+      <div class="deck-panel flex items-center justify-between p-4">
+        <button
+          class="deck-button deck-button-muted"
+          :disabled="pageNo <= 1 || loading"
+          type="button"
+          @click="loadMovies(pageNo - 1)"
+        >
+          上一页
+        </button>
+        <span class="text-sm font-bold text-[var(--app-muted)]">第 {{ pageNo }} 页</span>
+        <button
+          class="deck-button deck-button-muted"
+          :disabled="pageNo * pageSize >= total || loading"
+          type="button"
+          @click="loadMovies(pageNo + 1)"
+        >
+          下一页
+        </button>
+      </div>
     </div>
   </section>
 </template>

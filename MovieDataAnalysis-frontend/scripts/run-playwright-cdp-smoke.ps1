@@ -30,7 +30,7 @@ if ($null -eq $repoLocalDir) {
     New-Item -ItemType Directory -Path (Join-Path $frontendDir "..\.local") | Out-Null
     $repoLocalDir = Resolve-Path (Join-Path $frontendDir "..\.local")
 }
-$profileDir = Join-Path $repoLocalDir "playwright-cdp-profile"
+$profileDir = Join-Path $repoLocalDir "playwright-cdp-profile-$CdpPort"
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 
 $arguments = @(
@@ -39,6 +39,8 @@ $arguments = @(
     "--user-data-dir=$profileDir",
     "--headless=new",
     "--disable-gpu",
+    "--disable-background-networking",
+    "--disable-crash-reporter",
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-default-apps",

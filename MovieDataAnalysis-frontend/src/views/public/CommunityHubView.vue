@@ -31,9 +31,9 @@ const topicForm = ref({
 })
 
 const sentimentCards = computed(() => [
-  { label: '正向评论', value: sentimentSummary.value?.positiveRatio ?? 0, tone: 'bg-emerald-50 text-emerald-700' },
-  { label: '中性评论', value: sentimentSummary.value?.neutralRatio ?? 0, tone: 'bg-sky-50 text-sky-700' },
-  { label: '负向评论', value: sentimentSummary.value?.negativeRatio ?? 0, tone: 'bg-rose-50 text-rose-700' },
+  { label: '正向评论', value: sentimentSummary.value?.positiveRatio ?? 0 },
+  { label: '中性评论', value: sentimentSummary.value?.neutralRatio ?? 0 },
+  { label: '负向评论', value: sentimentSummary.value?.negativeRatio ?? 0 },
 ])
 
 function toNumber(value: string | number | null | undefined) {
@@ -169,206 +169,214 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-5">
-    <div class="overflow-hidden rounded-[32px] border border-[var(--app-border)] bg-[var(--app-surface-strong)]">
-      <div class="grid gap-0 lg:grid-cols-[1.1fr_0.9fr]">
-        <div class="p-6 lg:p-8">
-          <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">Community</p>
-          <h2 class="mt-3 text-3xl font-semibold text-slate-950">话题社区与评论洞察</h2>
-          <p class="mt-4 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
-            本页承接需求文档中的互动社区与情感分析能力：用户可发布电影话题、查看审核通过的话题，电影评论数据继续用于 SnowNLP 情感统计。
-          </p>
-          <button
-            class="mt-6 w-fit rounded-2xl bg-[var(--app-accent-strong)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-60"
-            :disabled="loading"
-            type="button"
-            @click="loadCommunity"
-          >
-            {{ loading ? '刷新中...' : '刷新社区数据' }}
-          </button>
-        </div>
+  <section class="deck-workspace">
+    <aside class="deck-sidebar-dark deck-sidebar p-5">
+      <p class="deck-kicker text-stone-400">Community Desk</p>
+      <h2 class="mt-3 font-[var(--font-display)] text-5xl font-black uppercase leading-none tracking-[-0.04em] text-stone-50">
+        话题社区与评论洞察
+      </h2>
+      <p class="mt-4 text-sm leading-7 text-stone-300">
+        用户发布电影话题，管理员审核后公开；评论继续进入 SnowNLP 情感统计。
+      </p>
 
-        <form
-          class="border-t border-[var(--app-border)] bg-slate-950 p-6 text-white lg:border-l lg:border-t-0 lg:p-8"
-          @submit.prevent="submitTopic"
-        >
-          <p class="text-xs uppercase tracking-[0.24em] text-amber-200">New Topic</p>
-          <h3 class="mt-2 text-2xl font-semibold">发布电影话题</h3>
-          <p class="mt-3 text-sm leading-7 text-slate-300">
-            话题提交后进入管理员审核队列，审核通过后才会公开展示。
-          </p>
-          <RouterLink
-            v-if="!authStore.isAuthenticated"
-            class="mt-4 inline-flex rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-950"
-            :to="{ name: 'login', query: { redirect: route.fullPath } }"
-          >
-            登录后发布
-          </RouterLink>
-          <div class="mt-5 space-y-3">
-            <input
-              v-model="topicForm.title"
-              class="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-400 focus:border-amber-300"
-              maxlength="120"
-              placeholder="话题标题"
-              type="text"
-            >
-            <textarea
-              v-model="topicForm.content"
-              class="min-h-32 w-full resize-y rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm leading-7 text-white outline-none transition placeholder:text-slate-400 focus:border-amber-300"
-              maxlength="5000"
-              placeholder="写下你的观点、推荐理由或讨论问题"
-            ></textarea>
-            <button
-              class="w-full rounded-2xl bg-amber-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="submittingTopic || !authStore.isAuthenticated"
-              type="submit"
-            >
-              {{ submittingTopic ? '提交中...' : '提交审核' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <p
-      v-if="errorMessage"
-      class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-    >
-      {{ errorMessage }}
-    </p>
-    <p
-      v-if="actionMessage"
-      class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
-    >
-      {{ actionMessage }}
-    </p>
-
-    <div class="grid gap-4 md:grid-cols-3">
-      <article
-        v-for="item in sentimentCards"
-        :key="item.label"
-        class="rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
+      <button
+        class="deck-button deck-button-warning mt-5 w-full"
+        :disabled="loading"
+        type="button"
+        @click="loadCommunity"
       >
-        <span :class="['rounded-full px-3 py-1 text-xs font-semibold', item.tone]">{{ item.label }}</span>
-        <p class="mt-5 text-4xl font-semibold text-slate-950">{{ formatRatio(item.value) }}</p>
-        <p class="mt-2 text-sm text-[var(--app-muted)]">
-          样本量 {{ sentimentSummary?.totalSampleCount ?? 0 }} 条
-        </p>
-      </article>
-    </div>
+        {{ loading ? '刷新中...' : '刷新社区数据' }}
+      </button>
 
-    <section class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">Topics</p>
-          <h3 class="mt-1 text-xl font-semibold text-slate-900">社区话题</h3>
-        </div>
-        <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-          仅展示审核通过内容
-        </span>
-      </div>
-
-      <div
-        v-if="topics.length === 0"
-        class="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
-      >
-        暂无公开话题。发布话题并完成管理员审核后会出现在这里。
-      </div>
-
-      <div
-        v-else
-        class="mt-5 grid gap-4 lg:grid-cols-2"
-      >
+      <div class="mt-6 grid gap-3">
         <article
-          v-for="topic in topics"
-          :key="topic.topicId"
-          class="rounded-[24px] border border-[var(--app-border)] bg-white/80 p-5 transition hover:-translate-y-0.5 hover:bg-white"
+          v-for="item in sentimentCards"
+          :key="item.label"
+          class="rounded-[20px] border border-white/10 bg-white/[0.06] p-4"
         >
-          <RouterLink :to="{ name: 'topic-detail', params: { topicId: topic.topicId } }">
+          <p class="deck-kicker text-[0.58rem] text-stone-400">{{ item.label }}</p>
+          <p class="rail-number mt-2 text-amber-200">{{ formatRatio(item.value) }}</p>
+        </article>
+      </div>
+      <p class="mt-4 text-sm text-stone-400">样本量 {{ sentimentSummary?.totalSampleCount ?? 0 }} 条</p>
+    </aside>
+
+    <div class="space-y-4">
+      <section class="deck-panel-strong p-5 sm:p-6">
+        <div class="relative z-10 grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+          <div>
+            <p class="deck-kicker">Public Topics</p>
+            <h3 class="mt-2 deck-heading">社区话题</h3>
+            <p class="mt-3 deck-copy">
+              右侧显示审核通过的话题与全站热门评论。发布入口保留在本页顶部，避免用户在社区浏览时跳转。
+            </p>
+          </div>
+
+          <form
+            class="rounded-[24px] border border-black/10 bg-white/60 p-4"
+            @submit.prevent="submitTopic"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="deck-kicker text-[0.58rem]">New Topic</p>
+                <h4 class="mt-1 text-xl font-black text-neutral-950">发布电影话题</h4>
+              </div>
+              <RouterLink
+                v-if="!authStore.isAuthenticated"
+                class="deck-button deck-button-muted px-3 py-2 text-xs"
+                :to="{ name: 'login', query: { redirect: route.fullPath } }"
+              >
+                登录
+              </RouterLink>
+            </div>
+            <div class="mt-4 space-y-3">
+              <input
+                v-model="topicForm.title"
+                class="deck-input"
+                maxlength="120"
+                placeholder="话题标题"
+                type="text"
+              >
+              <textarea
+                v-model="topicForm.content"
+                class="deck-input min-h-28 resize-y leading-7"
+                maxlength="5000"
+                placeholder="写下你的观点、推荐理由或讨论问题"
+              ></textarea>
+              <button
+                class="deck-button deck-button-primary w-full"
+                :disabled="submittingTopic || !authStore.isAuthenticated"
+                type="submit"
+              >
+                {{ submittingTopic ? '提交中...' : '提交审核' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <p
+        v-if="errorMessage"
+        class="deck-alert deck-alert-error"
+      >
+        {{ errorMessage }}
+      </p>
+      <p
+        v-if="actionMessage"
+        class="deck-alert deck-alert-success"
+      >
+        {{ actionMessage }}
+      </p>
+
+      <section class="deck-panel p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="deck-kicker">Topics</p>
+            <h3 class="mt-1 text-2xl font-black text-neutral-950">社区话题</h3>
+          </div>
+          <span class="deck-status deck-status-warn">仅展示审核通过内容</span>
+        </div>
+
+        <div
+          v-if="topics.length === 0"
+          class="mt-5 rounded-[22px] border border-dashed border-amber-400/40 bg-white/50 p-5 text-sm text-[var(--app-muted)]"
+        >
+          暂无公开话题。发布话题并完成管理员审核后会出现在这里。
+        </div>
+
+        <div
+          v-else
+          class="mt-5 grid gap-4 lg:grid-cols-2"
+        >
+          <article
+            v-for="topic in topics"
+            :key="topic.topicId"
+            class="deck-card p-5 hover:-translate-y-1 hover:border-amber-500/40"
+          >
+            <RouterLink :to="{ name: 'topic-detail', params: { topicId: topic.topicId } }">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h4 class="line-clamp-2 text-lg font-black text-neutral-950">{{ topic.title }}</h4>
+                  <p class="mt-1 text-xs text-[var(--app-muted)]">{{ topic.nickname }} · {{ topic.createdAt }}</p>
+                </div>
+                <span class="deck-status deck-status-neutral">
+                  {{ topic.commentCount }} 评论
+                </span>
+              </div>
+              <p class="mt-4 line-clamp-3 text-sm leading-7 text-neutral-700">{{ topic.summary }}</p>
+            </RouterLink>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-black/10 pt-4">
+              <button
+                :class="[
+                  'deck-button px-3 py-2 text-xs',
+                  topic.likedByCurrentUser ? 'deck-button-primary' : 'deck-button-muted',
+                ]"
+                :disabled="interactingTopicId === topic.topicId"
+                type="button"
+                @click="toggleTopicLike(topic)"
+              >
+                {{ topic.likedByCurrentUser ? '取消点赞' : '点赞' }} {{ topic.likeCount }}
+              </button>
+              <button
+                :class="[
+                  'deck-button px-3 py-2 text-xs',
+                  topic.favoritedByCurrentUser ? 'deck-button-primary' : 'deck-button-muted',
+                ]"
+                :disabled="interactingTopicId === topic.topicId"
+                type="button"
+                @click="toggleTopicFavorite(topic)"
+              >
+                {{ topic.favoritedByCurrentUser ? '取消收藏' : '收藏' }} {{ topic.favoriteCount }}
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="deck-panel p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="deck-kicker">Hot Reviews</p>
+            <h3 class="mt-1 text-2xl font-black text-neutral-950">热门评论榜</h3>
+          </div>
+          <span class="deck-status deck-status-neutral">审核通过评论</span>
+        </div>
+
+        <div
+          v-if="hotReviews.length === 0"
+          class="mt-5 rounded-[22px] border border-dashed border-amber-400/40 bg-white/50 p-5 text-sm text-[var(--app-muted)]"
+        >
+          暂无热门评论数据。完成用户评论写入与情感分析任务后，此处将按点赞量展示全站热门评论。
+        </div>
+
+        <div
+          v-else
+          class="mt-5 grid gap-4 lg:grid-cols-2"
+        >
+          <article
+            v-for="review in hotReviews"
+            :key="review.reviewId"
+            class="deck-card p-5"
+          >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <h4 class="line-clamp-2 text-lg font-semibold text-slate-950">{{ topic.title }}</h4>
-                <p class="mt-1 text-xs text-[var(--app-muted)]">{{ topic.nickname }} · {{ topic.createdAt }}</p>
+                <p class="truncate text-sm font-black text-neutral-950">{{ review.nickname }}</p>
+                <p class="mt-1 truncate text-xs text-[var(--app-muted)]">{{ review.movieTitle ?? `电影 #${review.movieId}` }}</p>
               </div>
-              <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                {{ topic.commentCount }} 评论
+              <span class="deck-status deck-status-neutral">
+                {{ sentimentText(review.sentimentLabel) }}
               </span>
             </div>
-            <p class="mt-4 line-clamp-3 text-sm leading-7 text-slate-700">{{ topic.summary }}</p>
-          </RouterLink>
-
-          <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-            <button
-              :class="[
-                'rounded-full px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
-                topic.likedByCurrentUser ? 'bg-slate-950 text-white' : 'bg-amber-100 text-amber-900 hover:bg-amber-200',
-              ]"
-              :disabled="interactingTopicId === topic.topicId"
-              type="button"
-              @click="toggleTopicLike(topic)"
-            >
-              {{ topic.likedByCurrentUser ? '取消点赞' : '点赞' }} {{ topic.likeCount }}
-            </button>
-            <button
-              :class="[
-                'rounded-full px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
-                topic.favoritedByCurrentUser ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-              ]"
-              :disabled="interactingTopicId === topic.topicId"
-              type="button"
-              @click="toggleTopicFavorite(topic)"
-            >
-              {{ topic.favoritedByCurrentUser ? '取消收藏' : '收藏' }} {{ topic.favoriteCount }}
-            </button>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section class="rounded-[28px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p class="text-xs uppercase tracking-[0.24em] text-[var(--app-muted)]">Hot Reviews</p>
-          <h3 class="mt-1 text-xl font-semibold text-slate-900">热门评论榜</h3>
-        </div>
-        <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-          审核通过评论
-        </span>
-      </div>
-
-      <div
-        v-if="hotReviews.length === 0"
-        class="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
-      >
-        暂无热门评论数据。完成用户评论写入与情感分析任务后，此处将按点赞量展示全站热门评论。
-      </div>
-
-      <div
-        v-else
-        class="mt-5 grid gap-4 lg:grid-cols-2"
-      >
-        <article
-          v-for="review in hotReviews"
-          :key="review.reviewId"
-          class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-5"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="truncate text-sm font-semibold text-slate-950">{{ review.nickname }}</p>
-              <p class="mt-1 truncate text-xs text-[var(--app-muted)]">{{ review.movieTitle ?? `电影 #${review.movieId}` }}</p>
+            <p class="mt-4 line-clamp-3 text-sm leading-7 text-neutral-700">{{ review.content }}</p>
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-[var(--app-muted)]">
+              <span>{{ review.likeCount }} 赞</span>
+              <span v-if="review.score">评分 {{ review.score }}</span>
+              <span>{{ review.createdAt }}</span>
             </div>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-              {{ sentimentText(review.sentimentLabel) }}
-            </span>
-          </div>
-          <p class="mt-4 line-clamp-3 text-sm leading-7 text-slate-700">{{ review.content }}</p>
-          <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-[var(--app-muted)]">
-            <span>{{ review.likeCount }} 赞</span>
-            <span v-if="review.score">评分 {{ review.score }}</span>
-            <span>{{ review.createdAt }}</span>
-          </div>
-        </article>
-      </div>
-    </section>
+          </article>
+        </div>
+      </section>
+    </div>
   </section>
 </template>
