@@ -159,61 +159,70 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div class="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-      <div class="rounded-[32px] border border-[var(--app-border)] bg-[var(--app-surface-strong)] p-6 shadow-[0_18px_60px_rgba(120,53,15,0.08)]">
-        <p class="text-sm font-medium uppercase tracking-[0.28em] text-[var(--app-muted)]">Project Baseline</p>
-        <h2 class="mt-4 max-w-3xl text-4xl font-semibold leading-tight text-slate-900">
-          电影数据分析与推荐系统的前后端骨架已经围绕原始需求文档收束到同一条技术线。
-        </h2>
-        <p class="mt-4 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
-          当前骨架只解决“结构、依赖、目录、环境和未来接口承载方式”，不提前透支真实业务实现。这样后续接 MyBatis、任务调度、推荐算法和分析图表时不会被模板代码反向绑架。
-        </p>
-
-        <div class="mt-6 flex flex-wrap gap-3">
-          <span class="rounded-full bg-amber-100 px-4 py-2 text-sm font-medium text-amber-900">Spring Boot 4.0.5</span>
-          <span class="rounded-full bg-emerald-100 px-4 py-2 text-sm font-medium text-emerald-900">Vue 3 + TypeScript</span>
-          <span class="rounded-full bg-sky-100 px-4 py-2 text-sm font-medium text-sky-900">Tailwind CSS 4</span>
-          <span class="rounded-full bg-rose-100 px-4 py-2 text-sm font-medium text-rose-900">TMDb + Redis + Python ETL</span>
+  <section class="space-y-4">
+    <div class="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
+      <section class="panel-industrial film-strip stagger-in rounded-[34px] p-6 sm:p-8">
+        <div class="relative z-10 max-w-5xl">
+          <p class="film-label text-[var(--app-muted)]">Frame 001 / Requirement Baseline</p>
+          <h2 class="display-title mt-4 max-w-4xl text-neutral-950">
+            电影数据分析与推荐系统
+          </h2>
+          <p class="mt-6 max-w-3xl text-base leading-8 text-neutral-700">
+            围绕 TMDb 数据源、Python ETL、Redis 缓存、SnowNLP 情感分析和规则推荐闭环，当前系统已经从文档骨架推进到可联调的电影数据工作台。
+          </p>
+          <div class="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article
+              v-for="metric in metrics"
+              :key="metric.label"
+              class="rounded-[22px] border border-black/10 bg-white/60 p-4 backdrop-blur"
+            >
+              <p class="film-label text-[0.6rem] text-[var(--app-muted)]">{{ metric.label }}</p>
+              <h3 class="mt-3 text-xl font-black text-neutral-950">{{ metric.value }}</h3>
+              <p class="mt-2 text-sm leading-6 text-neutral-600">{{ metric.note }}</p>
+            </article>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="rounded-[32px] bg-slate-900 p-6 text-white shadow-[0_22px_80px_rgba(15,23,42,0.25)]">
-        <p class="text-sm font-medium uppercase tracking-[0.28em] text-amber-200/85">Current Focus</p>
-        <ol class="mt-4 space-y-4 text-sm leading-7 text-slate-200">
-          <li v-for="item in workstreams" :key="item" class="rounded-2xl bg-white/8 px-4 py-3">
-            {{ item }}
-          </li>
-        </ol>
-      </div>
-    </div>
-
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <article
-        v-for="metric in metrics"
-        :key="metric.label"
-        class="rounded-[24px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
-      >
-        <p class="text-sm text-[var(--app-muted)]">{{ metric.label }}</p>
-        <h3 class="mt-3 text-2xl font-semibold text-slate-900">{{ metric.value }}</h3>
-        <p class="mt-2 text-sm leading-6 text-[var(--app-muted)]">{{ metric.note }}</p>
-      </article>
+      <aside class="panel-dark stagger-in rounded-[34px] p-6 [animation-delay:90ms]">
+        <p class="film-label text-amber-200/80">Current Focus</p>
+        <div class="mt-5 space-y-3">
+          <article
+            v-for="(item, index) in workstreams"
+            :key="item"
+            class="rounded-[22px] border border-white/10 bg-white/[0.05] p-4"
+          >
+            <p class="font-[var(--font-mono)] text-xs font-bold text-amber-200/70">
+              {{ String(index + 1).padStart(2, '0') }}
+            </p>
+            <p class="mt-2 text-sm leading-7 text-stone-100">{{ item }}</p>
+          </article>
+        </div>
+        <div class="mt-6 rounded-[24px] border border-amber-300/20 bg-amber-300/10 p-4">
+          <p class="film-label text-amber-100/70">Next Cut</p>
+          <p class="mt-2 text-sm leading-7 text-stone-100">
+            前端重构优先统一信息密度、导航结构和管理端工作台，而不是只替换颜色。
+          </p>
+        </div>
+      </aside>
     </div>
 
     <section
-      class="rounded-[32px] border border-[var(--app-border)] bg-[var(--app-surface)] p-5"
+      class="panel-industrial rounded-[34px] p-5 sm:p-6"
       data-e2e="recommendation-home"
     >
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div class="relative z-10 flex flex-col gap-4 border-b border-black/10 pb-5 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p class="text-xs uppercase tracking-[0.26em] text-[var(--app-muted)]">Recommendation Rules</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-950">规则推荐第一版</h2>
-          <p class="mt-3 max-w-3xl text-sm leading-7 text-[var(--app-muted)]">
+          <p class="film-label text-[var(--app-muted)]">Recommendation Rules / Redis Snapshot</p>
+          <h2 class="mt-2 font-[var(--font-display)] text-5xl font-black uppercase leading-none tracking-[-0.04em] text-neutral-950">
+            规则推荐第一版
+          </h2>
+          <p class="mt-4 max-w-3xl text-sm leading-7 text-neutral-700">
             当前推荐由评分、评分人数、收藏、评论热度和用户类型偏好实时计算，并写入 Redis 缓存。后续离线任务接入后，接口语义保持不变。
           </p>
         </div>
         <button
-          class="rounded-2xl border border-[var(--app-border)] bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          class="rounded-[18px] border border-black/15 bg-neutral-950 px-5 py-3 text-sm font-black text-stone-50 shadow-[0_18px_44px_rgba(0,0,0,0.22)] hover:-translate-y-0.5 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="recommendationLoading"
           type="button"
           @click="loadRecommendations"
@@ -224,33 +233,36 @@ onMounted(() => {
 
       <p
         v-if="recommendationError"
-        class="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        class="mt-4 rounded-[20px] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800"
       >
         {{ recommendationError }}
       </p>
       <p
         v-if="recommendationNotice"
-        class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+        class="mt-4 rounded-[20px] border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800"
       >
         {{ recommendationNotice }}
       </p>
 
       <div
         v-if="recommendationLoading"
-        class="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm text-amber-900"
+        class="mt-5 rounded-[24px] border border-dashed border-amber-500/60 bg-amber-100/70 p-5 text-sm font-bold text-amber-950"
       >
         正在加载推荐结果...
       </div>
 
       <div
         v-else
-        class="mt-5 grid gap-5 xl:grid-cols-2"
+        class="relative z-10 mt-5 grid gap-5 xl:grid-cols-2"
       >
-        <div>
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-semibold text-slate-900">热门推荐</h3>
+        <div class="rounded-[28px] border border-black/10 bg-white/50 p-4">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="film-label text-[0.62rem] text-[var(--app-muted)]">Hot Deck</p>
+              <h3 class="mt-1 text-2xl font-black text-neutral-950">热门推荐</h3>
+            </div>
             <RouterLink
-              class="text-sm font-semibold text-[var(--app-accent-strong)]"
+              class="rounded-full border border-black/10 bg-white/70 px-4 py-2 text-sm font-black text-neutral-800 hover:border-amber-500 hover:text-[var(--app-accent-strong)]"
               to="/movies"
             >
               浏览更多
@@ -258,50 +270,50 @@ onMounted(() => {
           </div>
           <div
             v-if="hotRecommendations.length === 0"
-            class="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-sm text-[var(--app-muted)]"
+            class="mt-4 rounded-[22px] border border-dashed border-neutral-300 bg-white/70 p-4 text-sm text-[var(--app-muted)]"
           >
             暂无推荐结果。请先同步 TMDb 电影数据。
           </div>
           <div
             v-else
-            class="mt-3 space-y-3"
+            class="mt-4 space-y-3"
           >
             <article
               v-for="movie in hotRecommendations"
               :key="`hot-${movie.movieId}`"
-              class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
+              class="group rounded-[24px] border border-black/10 bg-[#fbf6e8]/90 p-3 shadow-[0_10px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 hover:border-amber-500/50 hover:bg-white"
             >
               <RouterLink
-                class="grid grid-cols-[76px_1fr] gap-3"
+                class="grid grid-cols-[82px_1fr] gap-4"
                 :to="`/movies/${movie.movieId}`"
                 @click="reportRecommendationClick(movie)"
               >
-                <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+                <div class="h-[7.5rem] overflow-hidden rounded-[18px] border border-black/10 bg-neutral-900">
                   <img
                     v-if="movie.posterUrl"
                     :alt="movie.title"
                     :src="movie.posterUrl"
-                    class="h-full w-full object-cover"
+                    class="h-full w-full object-cover grayscale-[15%] transition duration-300 group-hover:scale-105 group-hover:grayscale-0"
                   >
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-start justify-between gap-3">
-                    <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
-                    <span class="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
+                    <h4 class="line-clamp-2 text-lg font-black leading-snug text-neutral-950">{{ movie.title }}</h4>
+                    <span class="rounded-full bg-neutral-950 px-3 py-1 font-[var(--font-mono)] text-xs font-black text-amber-200">
                       {{ formatScore(movie.avgScore) }}
                     </span>
                   </div>
-                  <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+                  <p class="mt-3 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
                 </div>
               </RouterLink>
               <div
                 v-if="authStore.isAuthenticated"
-                class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
+                class="mt-3 flex flex-wrap gap-2 border-t border-black/10 pt-3"
               >
                 <button
                   v-for="option in activeFeedbackOptions"
                   :key="`hot-${movie.movieId}-${option.type}`"
-                  class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-amber-300 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="rounded-full border border-black/10 bg-white/80 px-3 py-1.5 text-xs font-black text-neutral-700 hover:border-amber-500 hover:bg-amber-100 hover:text-amber-950 disabled:cursor-not-allowed disabled:opacity-50"
                   :data-e2e="`home-rec-feedback-${option.type.toLowerCase()}`"
                   :disabled="isSubmittingFeedback(movie.movieId, option.type, 'HOME_HOT')"
                   type="button"
@@ -314,12 +326,15 @@ onMounted(() => {
           </div>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-semibold text-slate-900">个性化推荐</h3>
+        <div class="rounded-[28px] border border-black/10 bg-neutral-950 p-4 text-stone-100">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="film-label text-[0.62rem] text-stone-400">Personal Deck</p>
+              <h3 class="mt-1 text-2xl font-black">个性化推荐</h3>
+            </div>
             <RouterLink
               v-if="!authStore.isAuthenticated"
-              class="text-sm font-semibold text-[var(--app-accent-strong)]"
+              class="rounded-full bg-amber-300 px-4 py-2 text-sm font-black text-neutral-950"
               to="/login"
             >
               登录后查看
@@ -327,56 +342,56 @@ onMounted(() => {
           </div>
           <div
             v-if="!authStore.isAuthenticated"
-            class="mt-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50/70 p-5 text-sm leading-7 text-amber-900"
+            class="mt-4 rounded-[22px] border border-amber-300/30 bg-amber-300/10 p-5 text-sm leading-7 text-amber-100"
           >
             登录并完成评分、收藏或评论后，系统会根据你的类型偏好生成个人推荐。
           </div>
           <div
             v-else-if="personalRecommendations.length === 0"
-            class="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-sm text-[var(--app-muted)]"
+            class="mt-4 rounded-[22px] border border-white/10 bg-white/[0.04] p-4 text-sm text-stone-300"
           >
             暂无个人推荐结果，继续浏览、评分或收藏电影后会逐步生成。
           </div>
           <div
             v-else
-            class="mt-3 space-y-3"
+            class="mt-4 space-y-3"
           >
             <article
               v-for="movie in personalRecommendations"
               :key="`personal-${movie.movieId}`"
-              class="rounded-[22px] border border-[var(--app-border)] bg-white/80 p-3 transition hover:-translate-y-0.5 hover:bg-white"
+              class="group rounded-[24px] border border-white/10 bg-white/[0.05] p-3 hover:-translate-y-0.5 hover:border-amber-300/50 hover:bg-white/[0.08]"
             >
               <RouterLink
-                class="grid grid-cols-[76px_1fr] gap-3"
+                class="grid grid-cols-[82px_1fr] gap-4"
                 :to="`/movies/${movie.movieId}`"
                 @click="reportRecommendationClick(movie)"
               >
-                <div class="h-28 overflow-hidden rounded-2xl bg-slate-200">
+                <div class="h-[7.5rem] overflow-hidden rounded-[18px] border border-white/10 bg-black">
                   <img
                     v-if="movie.posterUrl"
                     :alt="movie.title"
                     :src="movie.posterUrl"
-                    class="h-full w-full object-cover"
+                    class="h-full w-full object-cover grayscale-[20%] transition duration-300 group-hover:scale-105 group-hover:grayscale-0"
                   >
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-start justify-between gap-3">
-                    <h4 class="line-clamp-2 font-semibold text-slate-950">{{ movie.title }}</h4>
-                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                    <h4 class="line-clamp-2 text-lg font-black leading-snug text-stone-50">{{ movie.title }}</h4>
+                    <span class="rounded-full bg-amber-300 px-3 py-1 font-[var(--font-mono)] text-xs font-black text-neutral-950">
                       {{ formatScore(movie.score) }}
                     </span>
                   </div>
-                  <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--app-muted)]">{{ movie.reason }}</p>
+                  <p class="mt-3 line-clamp-2 text-sm leading-6 text-stone-300">{{ movie.reason }}</p>
                 </div>
               </RouterLink>
               <div
                 v-if="authStore.isAuthenticated"
-                class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
+                class="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3"
               >
                 <button
                   v-for="option in activeFeedbackOptions"
                   :key="`personal-${movie.movieId}-${option.type}`"
-                  class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-amber-300 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-black text-stone-200 hover:border-amber-300 hover:bg-amber-300 hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-50"
                   :data-e2e="`home-rec-feedback-${option.type.toLowerCase()}`"
                   :disabled="isSubmittingFeedback(movie.movieId, option.type, 'HOME_PERSONAL')"
                   type="button"
