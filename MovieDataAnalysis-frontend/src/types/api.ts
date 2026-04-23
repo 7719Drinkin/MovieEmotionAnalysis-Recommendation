@@ -578,3 +578,66 @@ export interface TopicCommentAuditPageParams {
 export interface AuditActionRequest {
   auditRemark?: string
 }
+
+export interface UserAdminVO {
+  userId: EntityId
+  username: string
+  nickname: string
+  avatarUrl?: string | null
+  email?: string | null
+  phone?: string | null
+  roleCode: string
+  status: string
+  reviewCount: number
+  ratingCount: number
+  favoriteCount: number
+  topicCount: number
+  behaviorCount: number
+  lastLoginAt?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UserAdminDetailVO extends UserAdminVO {
+  bio?: string | null
+  gender?: string | null
+  birthday?: string | null
+  favoriteGenres: string[]
+}
+
+export interface UserBehaviorVO {
+  behaviorId: EntityId
+  userId: EntityId
+  username?: string | null
+  nickname?: string | null
+  behaviorType: string
+  targetType: string
+  targetId?: EntityId | null
+  traceId?: string | null
+  extraJson?: string | null
+  createdAt: string
+}
+
+export interface UserAdminPageParams {
+  keyword?: string
+  status?: string
+  roleCode?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface UserBehaviorPageParams {
+  behaviorType?: string
+  targetType?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface UserStatusChangeRequest {
+  reason?: string
+}
+
+export interface UserRoleChangeRequest {
+  targetRole: string
+  reason?: string
+}

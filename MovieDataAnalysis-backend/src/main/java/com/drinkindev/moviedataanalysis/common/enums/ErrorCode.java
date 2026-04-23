@@ -11,6 +11,7 @@ public enum ErrorCode {
     AUTH_001("AUTH_001", "未登录或令牌失效", HttpStatus.UNAUTHORIZED),
     AUTH_002("AUTH_002", "无权访问当前资源", HttpStatus.FORBIDDEN),
     USER_001("USER_001", "用户不存在或不可用", HttpStatus.UNAUTHORIZED),
+    USER_002("USER_002", "用户不存在", HttpStatus.NOT_FOUND),
     SOURCE_001("SOURCE_001", "数据源不存在", HttpStatus.NOT_FOUND),
     SOURCE_002("SOURCE_002", "数据源不可用", HttpStatus.CONFLICT),
     SOURCE_003("SOURCE_003", "数据源配置缺失", HttpStatus.CONFLICT),

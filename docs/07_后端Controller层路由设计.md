@@ -171,8 +171,8 @@
 | --- | --- | --- | --- | --- | --- |
 | GET | `/admin/users` | 管理员 | 用户列表与检索 | `UserAdminPageQuery` | `ApiResponse<PageResponse<UserAdminVO>>` |
 | GET | `/admin/users/{userId}` | 管理员 | 用户详情 | `userId` | `ApiResponse<UserAdminDetailVO>` |
-| POST | `/admin/users/{userId}/enable` | 管理员 | 启用用户 | `StatusChangeRequest` | `ApiResponse<Void>` |
-| POST | `/admin/users/{userId}/disable` | 管理员 | 禁用用户 | `StatusChangeRequest` | `ApiResponse<Void>` |
+| POST | `/admin/users/{userId}/enable` | 管理员 | 启用用户 | `UserStatusChangeRequest` | `ApiResponse<Void>` |
+| POST | `/admin/users/{userId}/disable` | 管理员 | 禁用用户 | `UserStatusChangeRequest` | `ApiResponse<Void>` |
 | POST | `/admin/users/{userId}/role` | 管理员 | 配置用户角色 | `UserRoleChangeRequest` | `ApiResponse<Void>` |
 | GET | `/admin/users/{userId}/behaviors` | 管理员 | 用户行为轨迹 | `BehaviorPageQuery` | `ApiResponse<PageResponse<UserBehaviorVO>>` |
 | GET | `/admin/movies` | 管理员 | 电影管理列表 | `MovieAdminPageQuery` | `ApiResponse<PageResponse<MovieAdminVO>>` |

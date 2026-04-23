@@ -17,6 +17,13 @@ import type {
   TopicAuditVO,
   TopicCommentAuditPageParams,
   TopicCommentAuditVO,
+  UserAdminDetailVO,
+  UserAdminPageParams,
+  UserAdminVO,
+  UserBehaviorPageParams,
+  UserBehaviorVO,
+  UserRoleChangeRequest,
+  UserStatusChangeRequest,
 } from '@/types/api'
 
 export function fetchDataSources(): Promise<PageResponse<DataSourceVO>> {
@@ -113,4 +120,35 @@ export function rejectTopicComment(commentId: EntityId, payload: AuditActionRequ
 
 export function deleteTopicComment(commentId: EntityId, payload: AuditActionRequest = {}): Promise<void> {
   return unwrapResponse<void>(http.delete(`/admin/topic-comments/${commentId}`, { data: payload }))
+}
+
+export function fetchAdminUsers(params: UserAdminPageParams = {}): Promise<PageResponse<UserAdminVO>> {
+  return unwrapResponse<PageResponse<UserAdminVO>>(
+    http.get('/admin/users', { params: { pageNo: 1, pageSize: 10, ...params } }),
+  )
+}
+
+export function fetchAdminUserDetail(userId: EntityId): Promise<UserAdminDetailVO> {
+  return unwrapResponse<UserAdminDetailVO>(http.get(`/admin/users/${userId}`))
+}
+
+export function enableAdminUser(userId: EntityId, payload: UserStatusChangeRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/users/${userId}/enable`, payload))
+}
+
+export function disableAdminUser(userId: EntityId, payload: UserStatusChangeRequest = {}): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/users/${userId}/disable`, payload))
+}
+
+export function changeAdminUserRole(userId: EntityId, payload: UserRoleChangeRequest): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/users/${userId}/role`, payload))
+}
+
+export function fetchAdminUserBehaviors(
+  userId: EntityId,
+  params: UserBehaviorPageParams = {},
+): Promise<PageResponse<UserBehaviorVO>> {
+  return unwrapResponse<PageResponse<UserBehaviorVO>>(
+    http.get(`/admin/users/${userId}/behaviors`, { params: { pageNo: 1, pageSize: 10, ...params } }),
+  )
 }

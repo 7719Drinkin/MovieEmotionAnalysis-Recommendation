@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.UserAdminMapper">
+
+    <resultMap id="UserAdminProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.admin.entity.UserAdminProjection">
+        <id property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="bio" column="bio"/>
+        <result property="gender" column="gender"/>
+        <result property="birthday" column="birthday"/>
+        <result property="email" column="email"/>
+        <result property="phone" column="phone"/>
+        <result property="roleCode" column="role_code"/>
+        <result property="status" column="status"/>
+        <result property="favoriteGenresJson" column="favorite_genres_json"/>
+        <result property="reviewCount" column="review_count"/>
+        <result property="ratingCount" column="rating_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="topicCount" column="topic_count"/>
+        <result property="behaviorCount" column="behavior_count"/>
+        <result property="lastLoginAt" column="last_login_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="UserBehaviorProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.admin.entity.UserBehaviorProjection">
+        <id property="behaviorId" column="behavior_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="behaviorType" column="behavior_type"/>
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="traceId" column="trace_id"/>
+        <result property="extraJson" column="extra_json"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="UserAdminSelectColumns">
+        u.id AS user_id,
+        u.username,
+        COALESCE(p.nickname, u.username) AS nickname,
+        p.avatar_url,
+        p.bio,
+        p.gender,
+        p.birthday,
+        u.email,
+        u.phone,
+        u.role_code,
+        u.status,
+        CAST(p.favorite_genres_json AS CHAR) AS favorite_genres_json,
+        (
+            SELECT COUNT(1)
+            FROM movie_review r
+            WHERE r.user_id = u.id
+              AND r.audit_status != 'DELETED'
+        ) AS review_count,
+        (
+            SELECT COUNT(1)
+            FROM movie_rating mr
+            WHERE mr.user_id = u.id
+              AND mr.status = 'ACTIVE'
+        ) AS rating_count,
+        (
+            SELECT COUNT(1)
+            FROM favorite_record f
+            WHERE f.user_id = u.id
+        ) AS favorite_count,
+        (
+            SELECT COUNT(1)
+            FROM topic_post t
+            WHERE t.user_id = u.id
+              AND t.status != 'DELETED'
+        ) AS topic_count,
+        (
+            SELECT COUNT(1)
+            FROM user_behavior_log b
+            WHERE b.user_id = u.id
+        ) AS behavior_count,
+        DATE_FORMAT(u.last_login_at, '%Y-%m-%d %H:%i:%s') AS last_login_at,
+        DATE_FORMAT(u.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
+        DATE_FORMAT(u.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
+    </sql>
+
+    <sql id="UserAdminWhere">
+        <where>
+            <if test="status != null and status != ''">
+                AND u.status = #{status}
+            </if>
+            <if test="roleCode != null and roleCode != ''">
+                AND u.role_code = #{roleCode}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    CAST(u.id AS CHAR) = #{keyword}
+                    OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                    OR u.email LIKE CONCAT('%', #{keyword}, '%')
+                    OR u.phone LIKE CONCAT('%', #{keyword}, '%')
+                    OR p.nickname LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(1)
+        FROM user_account u
+        LEFT JOIN user_profile p ON p.user_id = u.id
+        <include refid="UserAdminWhere"/>
+    </select>
+
+    <select id="selectUsers" resultMap="UserAdminProjectionResultMap">
+        SELECT
+        <include refid="UserAdminSelectColumns"/>
+        FROM user_account u
+        LEFT JOIN user_profile p ON p.user_id = u.id
+        <include refid="UserAdminWhere"/>
+        ORDER BY u.created_at DESC, u.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectUserById" resultMap="UserAdminProjectionResultMap">
+        SELECT
+        <include refid="UserAdminSelectColumns"/>
+        FROM user_account u
+        LEFT JOIN user_profile p ON p.user_id = u.id
+        WHERE u.id = #{userId}
+        LIMIT 1
+    </select>
+
+    <update id="updateUserStatus">
+        UPDATE user_account
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{userId}
+    </update>
+
+    <update id="updateUserRole">
+        UPDATE user_account
+        SET role_code = #{roleCode},
+            updated_at = NOW()
+        WHERE id = #{userId}
+    </update>
+
+    <sql id="UserBehaviorWhere">
+        WHERE b.user_id = #{userId}
+        <if test="behaviorType != null and behaviorType != ''">
+            AND b.behavior_type = #{behaviorType}
+        </if>
+        <if test="targetType != null and targetType != ''">
+            AND b.target_type = #{targetType}
+        </if>
+    </sql>
+
+    <select id="countBehaviors" resultType="long">
+        SELECT COUNT(1)
+        FROM user_behavior_log b
+        <include refid="UserBehaviorWhere"/>
+    </select>
+
+    <select id="selectBehaviors" resultMap="UserBehaviorProjectionResultMap">
+        SELECT
+            b.id AS behavior_id,
+            b.user_id,
+            u.username,
+            COALESCE(p.nickname, u.username) AS nickname,
+            b.behavior_type,
+            b.target_type,
+            b.target_id,
+            b.trace_id,
+            CAST(b.extra_json AS CHAR) AS extra_json,
+            DATE_FORMAT(b.created_at, '%Y-%m-%d %H:%i:%s') AS created_at
+        FROM user_behavior_log b
+        LEFT JOIN user_account u ON u.id = b.user_id
+        LEFT JOIN user_profile p ON p.user_id = b.user_id
+        <include refid="UserBehaviorWhere"/>
+        ORDER BY b.created_at DESC, b.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <insert id="insertAuditLog">
+        INSERT INTO audit_log (
+            id,
+            operator_user_id,
+            operator_role,
+            action_type,
+            target_type,
+            target_id,
+            before_json,
+            after_json,
+            trace_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{operatorUserId},
+            #{operatorRole},
+            #{actionType},
+            #{targetType},
+            #{targetId},
+            #{beforeJson},
+            #{afterJson},
+            #{traceId},
+            NOW()
+        )
+    </insert>
+</mapper>

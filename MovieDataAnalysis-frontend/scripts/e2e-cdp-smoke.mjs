@@ -75,6 +75,9 @@ try {
   await page.goto(`${baseUrl}/admin/topics`, { waitUntil: 'networkidle' })
   await page.locator('[data-e2e="topic-audit-page"]').waitFor({ state: 'visible', timeout: 15000 })
 
+  await page.goto(`${baseUrl}/admin/users`, { waitUntil: 'networkidle' })
+  await page.locator('[data-e2e="admin-users-page"]').waitFor({ state: 'visible', timeout: 15000 })
+
   await page.goto(`${baseUrl}/me`, { waitUntil: 'networkidle' })
   await page.locator('[data-e2e="user-center-page"]').waitFor({ state: 'visible', timeout: 15000 })
   await visibleText(page, '个人中心')
