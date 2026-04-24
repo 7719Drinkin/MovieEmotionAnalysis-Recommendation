@@ -183,6 +183,23 @@ export interface GenreVO {
   sortNo?: number | null
 }
 
+export interface GenreUpsertRequest {
+  name: string
+  parentId?: number | null
+  sortNo?: number
+}
+
+export interface TagVO {
+  tagId: number
+  name: string
+  tagType: string
+}
+
+export interface TagUpsertRequest {
+  name: string
+  tagType: string
+}
+
 export interface MovieCardVO {
   movieId: number
   title: string
@@ -631,6 +648,38 @@ export interface UserBehaviorPageParams {
   targetType?: string
   pageNo?: number
   pageSize?: number
+}
+
+export interface MovieAdminVO {
+  movieId: number
+  title: string
+  releaseYear?: number | null
+  status: string
+  avgScore: string | number
+  updatedAt: string
+}
+
+export interface MovieAdminPageParams {
+  keyword?: string
+  status?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export interface MovieAdminUpsertRequest {
+  title: string
+  originalTitle?: string
+  summary: string
+  posterUrl?: string
+  releaseDate?: string | null
+  runtimeMinutes?: number | null
+  language?: string
+  region?: string
+  directorIds?: number[]
+  actorIds?: number[]
+  genreIds?: number[]
+  tagIds?: number[]
+  status?: string
 }
 
 export interface UserStatusChangeRequest {

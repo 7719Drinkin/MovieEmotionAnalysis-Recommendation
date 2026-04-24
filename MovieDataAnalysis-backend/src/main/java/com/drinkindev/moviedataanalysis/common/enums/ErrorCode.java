@@ -22,6 +22,8 @@ public enum ErrorCode {
     TASK_005("TASK_005", "回调签名非法", HttpStatus.FORBIDDEN),
     TASK_006("TASK_006", "回调重复提交", HttpStatus.CONFLICT),
     MOVIE_001("MOVIE_001", "电影不存在", HttpStatus.NOT_FOUND),
+    GENRE_001("GENRE_001", "类型不存在", HttpStatus.NOT_FOUND),
+    TAG_001("TAG_001", "标签不存在", HttpStatus.NOT_FOUND),
     REVIEW_001("REVIEW_001", "评论不存在", HttpStatus.NOT_FOUND),
     TOPIC_001("TOPIC_001", "topic not found", HttpStatus.NOT_FOUND),
     TOPIC_COMMENT_001("TOPIC_COMMENT_001", "topic comment not found", HttpStatus.NOT_FOUND),

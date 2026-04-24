@@ -5,14 +5,22 @@ import type {
   EntityId,
   EtlJobCreateRequest,
   EtlJobVO,
+  GenreUpsertRequest,
+  GenreVO,
+  IdVO,
   JobSubmitVO,
   JobLogVO,
+  MovieAdminPageParams,
+  MovieAdminUpsertRequest,
+  MovieAdminVO,
   PageResponse,
   ReviewAuditPageParams,
   ReviewAuditVO,
   SourceSyncJobCreateRequest,
   SourceSyncJobDetailVO,
   SourceSyncJobVO,
+  TagUpsertRequest,
+  TagVO,
   TopicAuditPageParams,
   TopicAuditVO,
   TopicCommentAuditPageParams,
@@ -151,4 +159,66 @@ export function fetchAdminUserBehaviors(
   return unwrapResponse<PageResponse<UserBehaviorVO>>(
     http.get(`/admin/users/${userId}/behaviors`, { params: { pageNo: 1, pageSize: 10, ...params } }),
   )
+}
+
+export function fetchAdminMovies(params: MovieAdminPageParams = {}): Promise<PageResponse<MovieAdminVO>> {
+  return unwrapResponse<PageResponse<MovieAdminVO>>(
+    http.get('/admin/movies', { params: { pageNo: 1, pageSize: 10, ...params } }),
+  )
+}
+
+export function createAdminMovie(payload: MovieAdminUpsertRequest): Promise<IdVO> {
+  return unwrapResponse<IdVO>(http.post('/admin/movies', payload))
+}
+
+export function updateAdminMovie(movieId: EntityId, payload: MovieAdminUpsertRequest): Promise<void> {
+  return unwrapResponse<void>(http.put(`/admin/movies/${movieId}`, payload))
+}
+
+export function publishAdminMovie(movieId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/movies/${movieId}/publish`))
+}
+
+export function offlineAdminMovie(movieId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.post(`/admin/movies/${movieId}/offline`))
+}
+
+export function deleteAdminMovie(movieId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/admin/movies/${movieId}`))
+}
+
+export function fetchAdminGenres(): Promise<GenreVO[]> {
+  return unwrapResponse<GenreVO[]>(http.get('/admin/genres'))
+}
+
+export function createAdminGenre(payload: GenreUpsertRequest): Promise<IdVO> {
+  return unwrapResponse<IdVO>(http.post('/admin/genres', payload))
+}
+
+export function updateAdminGenre(genreId: EntityId, payload: GenreUpsertRequest): Promise<void> {
+  return unwrapResponse<void>(http.put(`/admin/genres/${genreId}`, payload))
+}
+
+export function deleteAdminGenre(genreId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/admin/genres/${genreId}`))
+}
+
+export function refreshAdminGenreCache(): Promise<void> {
+  return unwrapResponse<void>(http.post('/admin/genres/refresh-cache'))
+}
+
+export function fetchAdminTags(tagType?: string): Promise<TagVO[]> {
+  return unwrapResponse<TagVO[]>(http.get('/admin/tags', { params: { tagType: tagType || undefined } }))
+}
+
+export function createAdminTag(payload: TagUpsertRequest): Promise<IdVO> {
+  return unwrapResponse<IdVO>(http.post('/admin/tags', payload))
+}
+
+export function updateAdminTag(tagId: EntityId, payload: TagUpsertRequest): Promise<void> {
+  return unwrapResponse<void>(http.put(`/admin/tags/${tagId}`, payload))
+}
+
+export function deleteAdminTag(tagId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/admin/tags/${tagId}`))
 }

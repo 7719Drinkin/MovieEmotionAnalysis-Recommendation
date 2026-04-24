@@ -84,6 +84,18 @@ export const appRoutes: RouteRecordRaw[] = [
         meta: { title: '用户管理', requiresAuth: true, requiredRole: 'ADMIN' },
       },
       {
+        path: 'admin/movies',
+        name: 'admin-movies',
+        component: () => import('@/views/admin/AdminMovieManagementView.vue'),
+        meta: { title: '电影维护', requiresAuth: true, requiredRole: 'ADMIN' },
+      },
+      {
+        path: 'admin/tags',
+        name: 'admin-tags',
+        component: () => import('@/views/admin/AdminTagManagementView.vue'),
+        meta: { title: '标签与类型', requiresAuth: true, requiredRole: 'ADMIN' },
+      },
+      {
         path: 'admin/source-sync-jobs/:jobId',
         name: 'admin-source-sync-job-detail',
         component: () => import('@/views/admin/AdminSourceSyncJobDetailView.vue'),

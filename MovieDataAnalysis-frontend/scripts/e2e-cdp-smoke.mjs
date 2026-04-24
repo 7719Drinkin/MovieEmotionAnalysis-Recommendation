@@ -78,6 +78,12 @@ try {
   await page.goto(`${baseUrl}/admin/users`, { waitUntil: 'networkidle' })
   await page.locator('[data-e2e="admin-users-page"]').waitFor({ state: 'visible', timeout: 15000 })
 
+  await page.goto(`${baseUrl}/admin/movies`, { waitUntil: 'networkidle' })
+  await page.locator('[data-e2e="admin-movies-page"]').waitFor({ state: 'visible', timeout: 15000 })
+
+  await page.goto(`${baseUrl}/admin/tags`, { waitUntil: 'networkidle' })
+  await page.locator('[data-e2e="admin-tags-page"]').waitFor({ state: 'visible', timeout: 15000 })
+
   await page.goto(`${baseUrl}/me`, { waitUntil: 'networkidle' })
   await page.locator('[data-e2e="user-center-page"]').waitFor({ state: 'visible', timeout: 15000 })
   await visibleText(page, '个人中心')

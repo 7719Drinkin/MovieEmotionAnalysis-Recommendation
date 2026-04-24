@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.GenreAdminMapper">
+
+    <resultMap id="GenreResultMap" type="com.drinkindev.moviedataanalysis.module.movie.entity.GenreEntity">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="status" column="status"/>
+        <result property="sortNo" column="sort_no"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="selectGenres" resultMap="GenreResultMap">
+        SELECT
+            id,
+            name,
+            parent_id,
+            status,
+            sort_no,
+            created_at,
+            updated_at
+        FROM genre
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <select id="selectById" resultMap="GenreResultMap">
+        SELECT
+            id,
+            name,
+            parent_id,
+            status,
+            sort_no,
+            created_at,
+            updated_at
+        FROM genre
+        WHERE id = #{genreId}
+        LIMIT 1
+    </select>
+
+    <select id="countByName" resultType="long">
+        SELECT COUNT(1)
+        FROM genre
+        WHERE name = #{name}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <select id="countByMovieRelation" resultType="long">
+        SELECT COUNT(1)
+        FROM movie_genre
+        WHERE genre_id = #{genreId}
+    </select>
+
+    <insert id="insertGenre">
+        INSERT INTO genre (
+            id,
+            name,
+            parent_id,
+            status,
+            sort_no,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{name},
+            #{parentId},
+            'ENABLED',
+            #{sortNo},
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <update id="updateGenre">
+        UPDATE genre
+        SET name = #{name},
+            parent_id = #{parentId},
+            sort_no = #{sortNo},
+            updated_at = NOW()
+        WHERE id = #{genreId}
+    </update>
+
+    <delete id="deleteGenre">
+        DELETE FROM genre
+        WHERE id = #{genreId}
+    </delete>
+
+    <insert id="insertAuditLog">
+        INSERT INTO audit_log (
+            id,
+            operator_user_id,
+            operator_role,
+            action_type,
+            target_type,
+            target_id,
+            before_json,
+            after_json,
+            trace_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{operatorUserId},
+            #{operatorRole},
+            #{actionType},
+            #{targetType},
+            #{targetId},
+            #{beforeJson},
+            #{afterJson},
+            #{traceId},
+            NOW()
+        )
+    </insert>
+</mapper>
+

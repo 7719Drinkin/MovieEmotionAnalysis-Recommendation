@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.MovieAdminMapper">
+
+    <resultMap id="MovieAdminProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.admin.entity.MovieAdminProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="releaseYear" column="release_year"/>
+        <result property="status" column="status"/>
+        <result property="avgScore" column="avg_score"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="MovieAdminWhere">
+        <where>
+            <if test="status != null and status != ''">
+                m.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                <if test="status != null and status != ''">
+                    AND
+                </if>
+                (
+                    m.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR m.original_title LIKE CONCAT('%', #{keyword}, '%')
+                    OR m.source_movie_code LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="countMovies" resultType="long">
+        SELECT COUNT(1)
+        FROM movie m
+        <include refid="MovieAdminWhere"/>
+    </select>
+
+    <select id="selectMovies" resultMap="MovieAdminProjectionResultMap">
+        SELECT
+            m.id AS movie_id,
+            m.title,
+            m.release_year,
+            m.status,
+            COALESCE(s.avg_score, 0) AS avg_score,
+            DATE_FORMAT(m.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
+        FROM movie m
+        LEFT JOIN movie_rating_summary s ON s.movie_id = m.id
+        <include refid="MovieAdminWhere"/>
+        ORDER BY m.updated_at DESC, m.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectDefaultSourceId" resultType="long">
+        SELECT id
+        FROM data_source_config
+        WHERE status = 'ENABLED'
+        ORDER BY updated_at DESC, id ASC
+        LIMIT 1
+    </select>
+
+    <insert id="insertMovie">
+        INSERT INTO movie (
+            id,
+            source_movie_code,
+            title,
+            original_title,
+            summary,
+            poster_url,
+            release_date,
+            release_year,
+            runtime_minutes,
+            language,
+            region,
+            status,
+            source_id,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{sourceMovieCode},
+            #{title},
+            #{originalTitle},
+            #{summary},
+            #{posterUrl},
+            #{releaseDate},
+            #{releaseYear},
+            #{runtimeMinutes},
+            #{language},
+            #{region},
+            #{status},
+            #{sourceId},
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <update id="updateMovie">
+        UPDATE movie
+        SET title = #{title},
+            original_title = #{originalTitle},
+            summary = #{summary},
+            poster_url = #{posterUrl},
+            release_date = #{releaseDate},
+            release_year = #{releaseYear},
+            runtime_minutes = #{runtimeMinutes},
+            language = #{language},
+            region = #{region},
+            status = #{status},
+            updated_at = NOW()
+        WHERE id = #{movieId}
+    </update>
+
+    <update id="updateMovieStatus">
+        UPDATE movie
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{movieId}
+    </update>
+
+    <select id="countPeopleByIds" resultType="long">
+        SELECT COUNT(1)
+        FROM person
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND status = 'ENABLED'
+    </select>
+
+    <select id="countGenresByIds" resultType="long">
+        SELECT COUNT(1)
+        FROM genre
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="countTagsByIds" resultType="long">
+        SELECT COUNT(1)
+        FROM tag
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <delete id="deleteMovieGenres">
+        DELETE FROM movie_genre
+        WHERE movie_id = #{movieId}
+    </delete>
+
+    <delete id="deleteMovieTags">
+        DELETE FROM movie_tag
+        WHERE movie_id = #{movieId}
+    </delete>
+
+    <delete id="deleteMoviePeople">
+        DELETE FROM movie_person
+        WHERE movie_id = #{movieId}
+    </delete>
+
+    <insert id="insertMovieGenre">
+        INSERT INTO movie_genre (
+            id,
+            movie_id,
+            genre_id
+        ) VALUES (
+            #{id},
+            #{movieId},
+            #{genreId}
+        )
+    </insert>
+
+    <insert id="insertMovieTag">
+        INSERT INTO movie_tag (
+            id,
+            movie_id,
+            tag_id,
+            weight
+        ) VALUES (
+            #{id},
+            #{movieId},
+            #{tagId},
+            #{weight}
+        )
+    </insert>
+
+    <insert id="insertMoviePerson">
+        INSERT INTO movie_person (
+            id,
+            movie_id,
+            person_id,
+            relation_type,
+            sort_no,
+            created_at
+        ) VALUES (
+            #{id},
+            #{movieId},
+            #{personId},
+            #{relationType},
+            #{sortNo},
+            NOW()
+        )
+    </insert>
+
+    <insert id="insertAuditLog">
+        INSERT INTO audit_log (
+            id,
+            operator_user_id,
+            operator_role,
+            action_type,
+            target_type,
+            target_id,
+            before_json,
+            after_json,
+            trace_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{operatorUserId},
+            #{operatorRole},
+            #{actionType},
+            #{targetType},
+            #{targetId},
+            #{beforeJson},
+            #{afterJson},
+            #{traceId},
+            NOW()
+        )
+    </insert>
+</mapper>

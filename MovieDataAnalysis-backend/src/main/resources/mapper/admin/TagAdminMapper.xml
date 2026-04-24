@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.admin.mapper.TagAdminMapper">
+
+    <resultMap id="TagResultMap" type="com.drinkindev.moviedataanalysis.module.admin.entity.TagEntity">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="tagType" column="tag_type"/>
+        <result property="status" column="status"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="selectTags" resultMap="TagResultMap">
+        SELECT
+            id,
+            name,
+            tag_type,
+            status,
+            created_at,
+            updated_at
+        FROM tag
+        <where>
+            <if test="tagType != null and tagType != ''">
+                tag_type = #{tagType}
+            </if>
+        </where>
+        ORDER BY tag_type ASC, name ASC, id ASC
+    </select>
+
+    <select id="selectById" resultMap="TagResultMap">
+        SELECT
+            id,
+            name,
+            tag_type,
+            status,
+            created_at,
+            updated_at
+        FROM tag
+        WHERE id = #{tagId}
+        LIMIT 1
+    </select>
+
+    <select id="countByNameAndType" resultType="long">
+        SELECT COUNT(1)
+        FROM tag
+        WHERE name = #{name}
+          AND tag_type = #{tagType}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <select id="countByMovieRelation" resultType="long">
+        SELECT COUNT(1)
+        FROM movie_tag
+        WHERE tag_id = #{tagId}
+    </select>
+
+    <insert id="insertTag">
+        INSERT INTO tag (
+            id,
+            name,
+            tag_type,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{name},
+            #{tagType},
+            'ENABLED',
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <update id="updateTag">
+        UPDATE tag
+        SET name = #{name},
+            tag_type = #{tagType},
+            updated_at = NOW()
+        WHERE id = #{tagId}
+    </update>
+
+    <delete id="deleteTag">
+        DELETE FROM tag
+        WHERE id = #{tagId}
+    </delete>
+
+    <insert id="insertAuditLog">
+        INSERT INTO audit_log (
+            id,
+            operator_user_id,
+            operator_role,
+            action_type,
+            target_type,
+            target_id,
+            before_json,
+            after_json,
+            trace_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{operatorUserId},
+            #{operatorRole},
+            #{actionType},
+            #{targetType},
+            #{targetId},
+            #{beforeJson},
+            #{afterJson},
+            #{traceId},
+            NOW()
+        )
+    </insert>
+</mapper>
+
