@@ -3,11 +3,13 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import {
   createAdminMovie,
   deleteAdminMovie,
+  fetchAdminMovieDetail,
   fetchAdminMovies,
   offlineAdminMovie,
   publishAdminMovie,
   updateAdminMovie,
 } from '@/api/admin'
+import { uploadImage } from '@/api/file'
 import type { MovieAdminUpsertRequest, MovieAdminVO, PageResponse } from '@/types/api'
 
 const statusFilters = [
@@ -34,6 +36,7 @@ const keyword = ref('')
 const status = ref('')
 const loading = ref(false)
 const submitting = ref(false)
+const posterUploading = ref(false)
 const actionMovieId = ref<number | null>(null)
 const errorMessage = ref('')
 const actionMessage = ref('')
@@ -125,11 +128,53 @@ function resetForm() {
   form.tagIds = ''
 }
 
-function fillForEdit(movie: MovieAdminVO) {
-  form.movieId = String(movie.movieId)
-  form.title = movie.title
-  form.status = movie.status === 'ONLINE' ? 'ONLINE' : 'OFFLINE'
-  actionMessage.value = '已填充电影 ID 和标题，请补全其余字段后提交更新。'
+async function fillForEdit(movie: MovieAdminVO) {
+  actionMovieId.value = movie.movieId
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    const detail = await fetchAdminMovieDetail(movie.movieId)
+    form.movieId = String(detail.movieId)
+    form.title = detail.title
+    form.originalTitle = detail.originalTitle ?? ''
+    form.summary = detail.summary ?? ''
+    form.posterUrl = detail.posterUrl ?? ''
+    form.releaseDate = detail.releaseDate ?? ''
+    form.runtimeMinutes = detail.runtimeMinutes == null ? '' : String(detail.runtimeMinutes)
+    form.language = detail.language ?? 'zh-CN'
+    form.region = detail.region ?? 'CN'
+    form.status = detail.status === 'ONLINE' ? 'ONLINE' : 'OFFLINE'
+    form.directorIds = detail.directorIds.join(',')
+    form.actorIds = detail.actorIds.join(',')
+    form.genreIds = detail.genreIds.join(',')
+    form.tagIds = detail.tagIds.join(',')
+    actionMessage.value = `已加载电影 #${detail.movieId} 的完整编辑数据。`
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '电影详情加载失败'
+  } finally {
+    actionMovieId.value = null
+  }
+}
+
+async function uploadPoster(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) {
+    return
+  }
+  posterUploading.value = true
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    const uploaded = await uploadImage(file)
+    form.posterUrl = uploaded.fileUrl
+    actionMessage.value = `海报上传成功：${uploaded.fileName}`
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '海报上传失败'
+  } finally {
+    posterUploading.value = false
+    input.value = ''
+  }
 }
 
 async function submitMovieForm() {
@@ -314,6 +359,28 @@ onMounted(() => {
               placeholder="海报 URL"
               type="url"
             >
+            <div class="grid gap-3 rounded-[20px] border border-dashed border-[var(--app-border)] bg-white/70 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+              <div>
+                <p class="text-sm font-semibold text-slate-900">本地上传海报</p>
+                <p class="mt-1 text-xs text-[var(--app-muted)]">支持 JPG、PNG、WEBP、GIF，上传后自动回填 URL。</p>
+              </div>
+              <label class="deck-button deck-button-muted cursor-pointer px-4 py-2 text-center text-sm">
+                {{ posterUploading ? '上传中...' : '选择图片' }}
+                <input
+                  class="hidden"
+                  :disabled="posterUploading"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  type="file"
+                  @change="uploadPoster"
+                >
+              </label>
+            </div>
+            <img
+              v-if="form.posterUrl"
+              :src="form.posterUrl"
+              alt="海报预览"
+              class="h-44 w-full rounded-[20px] border border-[var(--app-border)] object-cover"
+            >
             <div class="grid gap-3 sm:grid-cols-2">
               <input
                 v-model="form.releaseDate"
@@ -444,7 +511,7 @@ onMounted(() => {
                   type="button"
                   @click="fillForEdit(movie)"
                 >
-                  填充编辑
+                  {{ actionMovieId === movie.movieId ? '加载中...' : '编辑回填' }}
                 </button>
                 <button
                   class="deck-button deck-button-success px-3 py-2 text-sm"

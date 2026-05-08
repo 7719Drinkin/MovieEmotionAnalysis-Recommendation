@@ -17,6 +17,8 @@ import com.drinkindev.moviedataanalysis.module.auth.support.AuthenticatedUser;
 import com.drinkindev.moviedataanalysis.module.auth.support.CurrentUserContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -266,6 +268,7 @@ public class TopicAuditServiceImpl implements TopicAuditService {
                 .avatarUrl(projection.getAvatarUrl())
                 .title(projection.getTitle())
                 .content(projection.getContent())
+                .imageUrls(splitImageUrls(projection.getImageUrlsCsv()))
                 .auditStatus(projection.getAuditStatus())
                 .status(projection.getStatus())
                 .likeCount(nullToZero(projection.getLikeCount()))
@@ -287,6 +290,7 @@ public class TopicAuditServiceImpl implements TopicAuditService {
                 .nickname(projection.getNickname())
                 .avatarUrl(projection.getAvatarUrl())
                 .content(projection.getContent())
+                .imageUrls(splitImageUrls(projection.getImageUrlsCsv()))
                 .auditStatus(projection.getAuditStatus())
                 .likeCount(nullToZero(projection.getLikeCount()))
                 .createdAt(projection.getCreatedAt())
@@ -332,5 +336,15 @@ public class TopicAuditServiceImpl implements TopicAuditService {
 
     private int nullToZero(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    private List<String> splitImageUrls(String imageUrlsCsv) {
+        if (imageUrlsCsv == null || imageUrlsCsv.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(imageUrlsCsv.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isBlank())
+                .toList();
     }
 }

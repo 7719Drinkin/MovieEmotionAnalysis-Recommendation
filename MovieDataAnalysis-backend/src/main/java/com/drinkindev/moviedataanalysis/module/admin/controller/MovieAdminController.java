@@ -5,6 +5,7 @@ import com.drinkindev.moviedataanalysis.common.page.PageResponse;
 import com.drinkindev.moviedataanalysis.common.vo.IdVO;
 import com.drinkindev.moviedataanalysis.module.admin.dto.MovieAdminUpsertRequest;
 import com.drinkindev.moviedataanalysis.module.admin.service.MovieAdminService;
+import com.drinkindev.moviedataanalysis.module.admin.vo.MovieAdminDetailVO;
 import com.drinkindev.moviedataanalysis.module.admin.vo.MovieAdminVO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,11 @@ public class MovieAdminController {
             @RequestParam(required = false) Long pageNo,
             @RequestParam(required = false) Long pageSize) {
         return ApiResponse.success(movieAdminService.pageMovies(keyword, status, pageNo, pageSize));
+    }
+
+    @GetMapping("/{movieId}")
+    public ApiResponse<MovieAdminDetailVO> getMovie(@PathVariable Long movieId) {
+        return ApiResponse.success(movieAdminService.getMovie(movieId));
     }
 
     @PostMapping
@@ -65,4 +71,3 @@ public class MovieAdminController {
         return ApiResponse.success();
     }
 }
-

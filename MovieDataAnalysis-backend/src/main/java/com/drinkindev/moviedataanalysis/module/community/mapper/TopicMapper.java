@@ -1,6 +1,8 @@
 package com.drinkindev.moviedataanalysis.module.community.mapper;
 
+import com.drinkindev.moviedataanalysis.module.community.entity.TopicCommentMediaInsertRow;
 import com.drinkindev.moviedataanalysis.module.community.entity.TopicCommentProjection;
+import com.drinkindev.moviedataanalysis.module.community.entity.TopicPostMediaInsertRow;
 import com.drinkindev.moviedataanalysis.module.community.entity.TopicProjection;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
@@ -28,6 +30,7 @@ public interface TopicMapper {
 
     List<TopicCommentProjection> selectApprovedComments(
             @Param("topicId") Long topicId,
+            @Param("currentUserId") Long currentUserId,
             @Param("offset") long offset,
             @Param("pageSize") long pageSize);
 
@@ -52,6 +55,10 @@ public interface TopicMapper {
             @Param("content") String content,
             @Param("auditStatus") String auditStatus);
 
+    int insertTopicMedia(@Param("rows") List<TopicPostMediaInsertRow> rows);
+
+    int deleteTopicMedia(@Param("topicId") Long topicId);
+
     int deleteTopic(@Param("topicId") Long topicId, @Param("userId") Long userId);
 
     void insertComment(
@@ -68,6 +75,10 @@ public interface TopicMapper {
             @Param("userId") Long userId,
             @Param("content") String content,
             @Param("auditStatus") String auditStatus);
+
+    int insertCommentMedia(@Param("rows") List<TopicCommentMediaInsertRow> rows);
+
+    int deleteCommentMedia(@Param("commentId") Long commentId);
 
     int deleteComment(
             @Param("commentId") Long commentId,
@@ -97,6 +108,17 @@ public interface TopicMapper {
     void decrementTopicFavoriteCount(@Param("topicId") Long topicId);
 
     void decrementTopicCommentCount(@Param("topicId") Long topicId);
+
+    int insertCommentLike(
+            @Param("id") Long id,
+            @Param("commentId") Long commentId,
+            @Param("userId") Long userId);
+
+    int deleteCommentLike(@Param("commentId") Long commentId, @Param("userId") Long userId);
+
+    void incrementCommentLikeCount(@Param("commentId") Long commentId);
+
+    void decrementCommentLikeCount(@Param("commentId") Long commentId);
 
     void insertBehaviorLog(
             @Param("id") Long id,

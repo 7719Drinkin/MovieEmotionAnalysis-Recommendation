@@ -299,6 +299,18 @@ onMounted(() => {
               {{ topic.nickname || topic.username || `用户 ${topic.userId}` }} · {{ topic.createdAt }}
             </p>
             <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ topic.content }}</p>
+            <div
+              v-if="topic.imageUrls.length > 0"
+              class="mt-4 grid gap-3 sm:grid-cols-3"
+            >
+              <img
+                v-for="(imageUrl, index) in topic.imageUrls"
+                :key="`${topic.topicId}-${index}`"
+                :src="imageUrl"
+                alt="话题审核图片"
+                class="h-28 w-full rounded-[18px] border border-black/10 object-cover"
+              >
+            </div>
             <div class="mt-4 flex flex-wrap gap-2 text-xs text-[var(--app-muted)]">
               <span>{{ topic.likeCount }} 赞</span>
               <span>{{ topic.commentCount }} 回复</span>
@@ -368,6 +380,18 @@ onMounted(() => {
               {{ comment.nickname || comment.username || `用户 ${comment.userId}` }} · {{ comment.createdAt }}
             </p>
             <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ comment.content }}</p>
+            <div
+              v-if="comment.imageUrls.length > 0"
+              class="mt-4 grid gap-3 sm:grid-cols-3"
+            >
+              <img
+                v-for="(imageUrl, index) in comment.imageUrls"
+                :key="`${comment.commentId}-${index}`"
+                :src="imageUrl"
+                alt="回复审核图片"
+                class="h-28 w-full rounded-[18px] border border-black/10 object-cover"
+              >
+            </div>
             <div class="mt-4 flex flex-wrap gap-2 text-xs text-[var(--app-muted)]">
               <span>话题 ID {{ comment.topicId }}</span>
               <span v-if="comment.parentCommentId">父回复 {{ comment.parentCommentId }}</span>

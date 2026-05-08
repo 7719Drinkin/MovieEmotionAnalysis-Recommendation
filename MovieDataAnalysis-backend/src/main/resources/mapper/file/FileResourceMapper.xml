@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.drinkindev.moviedataanalysis.module.file.mapper.FileResourceMapper">
+
+    <resultMap id="FileResourceResultMap" type="com.drinkindev.moviedataanalysis.module.file.entity.FileResourceEntity">
+        <id property="id" column="id"/>
+        <result property="ownerUserId" column="owner_user_id"/>
+        <result property="originalFileName" column="original_file_name"/>
+        <result property="storedFileName" column="stored_file_name"/>
+        <result property="fileUrl" column="file_url"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="contentType" column="content_type"/>
+        <result property="fileCategory" column="file_category"/>
+        <result property="storageType" column="storage_type"/>
+        <result property="storagePath" column="storage_path"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <insert id="insert">
+        INSERT INTO file_resource (
+            id,
+            owner_user_id,
+            original_file_name,
+            stored_file_name,
+            file_url,
+            file_size,
+            content_type,
+            file_category,
+            storage_type,
+            storage_path,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{id},
+            #{ownerUserId},
+            #{originalFileName},
+            #{storedFileName},
+            #{fileUrl},
+            #{fileSize},
+            #{contentType},
+            #{fileCategory},
+            #{storageType},
+            #{storagePath},
+            #{status},
+            NOW(),
+            NOW()
+        )
+    </insert>
+
+    <select id="selectActiveByStoredFileName" resultMap="FileResourceResultMap">
+        SELECT
+            id,
+            owner_user_id,
+            original_file_name,
+            stored_file_name,
+            file_url,
+            file_size,
+            content_type,
+            file_category,
+            storage_type,
+            storage_path,
+            status
+        FROM file_resource
+        WHERE stored_file_name = #{storedFileName}
+          AND status = 'ACTIVE'
+        LIMIT 1
+    </select>
+</mapper>

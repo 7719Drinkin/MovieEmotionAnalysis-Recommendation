@@ -19,6 +19,8 @@ public class TopicProjection {
 
     private String content;
 
+    private String imageUrlsCsv;
+
     private String auditStatus;
 
     private String status;

@@ -87,6 +87,14 @@ export function deleteTopicComment(topicId: EntityId, commentId: EntityId): Prom
   return unwrapResponse<void>(http.delete(`/topics/${topicId}/comments/${commentId}`))
 }
 
+export function likeTopicComment(topicId: EntityId, commentId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.post(`/topics/${topicId}/comments/${commentId}/likes`))
+}
+
+export function unlikeTopicComment(topicId: EntityId, commentId: EntityId): Promise<void> {
+  return unwrapResponse<void>(http.delete(`/topics/${topicId}/comments/${commentId}/likes`))
+}
+
 export function likeTopic(topicId: EntityId): Promise<void> {
   return unwrapResponse<void>(http.post(`/topics/${topicId}/likes`))
 }

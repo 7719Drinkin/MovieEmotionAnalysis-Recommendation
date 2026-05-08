@@ -116,4 +116,20 @@ public class TopicController {
         topicService.unfavoriteTopic(topicId);
         return ApiResponse.success();
     }
+
+    @PostMapping("/{topicId}/comments/{commentId}/likes")
+    public ApiResponse<Void> likeComment(
+            @PathVariable Long topicId,
+            @PathVariable Long commentId) {
+        topicService.likeComment(topicId, commentId);
+        return ApiResponse.success();
+    }
+
+    @DeleteMapping("/{topicId}/comments/{commentId}/likes")
+    public ApiResponse<Void> unlikeComment(
+            @PathVariable Long topicId,
+            @PathVariable Long commentId) {
+        topicService.unlikeComment(topicId, commentId);
+        return ApiResponse.success();
+    }
 }

@@ -1,6 +1,7 @@
 package com.drinkindev.moviedataanalysis.module.admin.mapper;
 
 import com.drinkindev.moviedataanalysis.module.admin.entity.MovieAdminProjection;
+import com.drinkindev.moviedataanalysis.module.admin.entity.MovieAdminDetailProjection;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
@@ -16,6 +17,8 @@ public interface MovieAdminMapper {
             @Param("status") String status,
             @Param("offset") long offset,
             @Param("pageSize") long pageSize);
+
+    MovieAdminDetailProjection selectMovieDetail(@Param("movieId") Long movieId);
 
     Long selectDefaultSourceId();
 

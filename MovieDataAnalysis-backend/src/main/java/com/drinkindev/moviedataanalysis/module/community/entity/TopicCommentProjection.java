@@ -21,9 +21,13 @@ public class TopicCommentProjection {
 
     private String content;
 
+    private String imageUrlsCsv;
+
     private String auditStatus;
 
     private Integer likeCount;
+
+    private Boolean likedByCurrentUser;
 
     private String createdAt;
 

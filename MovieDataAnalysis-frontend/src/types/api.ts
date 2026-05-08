@@ -449,6 +449,7 @@ export interface TopicCardVO {
   avatarUrl?: string | null
   title: string
   summary: string
+  imageUrls: string[]
   likeCount: number
   commentCount: number
   favoriteCount: number
@@ -465,6 +466,7 @@ export interface TopicDetailVO {
   avatarUrl?: string | null
   title: string
   content: string
+  imageUrls: string[]
   likeCount: number
   commentCount: number
   favoriteCount: number
@@ -482,7 +484,9 @@ export interface TopicCommentVO {
   nickname: string
   avatarUrl?: string | null
   content: string
+  imageUrls: string[]
   likeCount: number
+  likedByCurrentUser: boolean
   createdAt: string
   updatedAt: string
 }
@@ -490,20 +494,24 @@ export interface TopicCommentVO {
 export interface TopicCreateRequest {
   title: string
   content: string
+  imageUrls?: string[]
 }
 
 export interface TopicUpdateRequest {
   title: string
   content: string
+  imageUrls?: string[]
 }
 
 export interface TopicCommentCreateRequest {
-  parentCommentId?: number | null
+  parentCommentId?: EntityId | null
   content: string
+  imageUrls?: string[]
 }
 
 export interface TopicCommentUpdateRequest {
   content: string
+  imageUrls?: string[]
 }
 
 export interface TopicPageParams {
@@ -550,6 +558,7 @@ export interface TopicAuditVO {
   avatarUrl?: string | null
   title: string
   content: string
+  imageUrls: string[]
   auditStatus: string
   status: string
   likeCount: number
@@ -577,6 +586,7 @@ export interface TopicCommentAuditVO {
   nickname: string
   avatarUrl?: string | null
   content: string
+  imageUrls: string[]
   auditStatus: string
   likeCount: number
   createdAt: string
@@ -659,6 +669,24 @@ export interface MovieAdminVO {
   updatedAt: string
 }
 
+export interface MovieAdminDetailVO {
+  movieId: number
+  title: string
+  originalTitle?: string | null
+  summary: string
+  posterUrl?: string | null
+  releaseDate?: string | null
+  runtimeMinutes?: number | null
+  language?: string | null
+  region?: string | null
+  status: string
+  directorIds: number[]
+  actorIds: number[]
+  genreIds: number[]
+  tagIds: number[]
+  updatedAt: string
+}
+
 export interface MovieAdminPageParams {
   keyword?: string
   status?: string
@@ -680,6 +708,14 @@ export interface MovieAdminUpsertRequest {
   genreIds?: number[]
   tagIds?: number[]
   status?: string
+}
+
+export interface FileUploadVO {
+  fileId: string
+  fileName: string
+  fileUrl: string
+  fileSize: number
+  contentType: string
 }
 
 export interface UserStatusChangeRequest {

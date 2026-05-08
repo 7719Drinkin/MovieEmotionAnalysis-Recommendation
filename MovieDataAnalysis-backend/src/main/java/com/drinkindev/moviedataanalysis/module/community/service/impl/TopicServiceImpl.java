@@ -7,18 +7,24 @@ import com.drinkindev.moviedataanalysis.common.page.PageResponse;
 import com.drinkindev.moviedataanalysis.common.util.IdGenerator;
 import com.drinkindev.moviedataanalysis.common.util.TraceIdContext;
 import com.drinkindev.moviedataanalysis.common.vo.IdVO;
+import com.drinkindev.moviedataanalysis.config.properties.FileStorageProperties;
 import com.drinkindev.moviedataanalysis.module.auth.service.CurrentUserService;
+import com.drinkindev.moviedataanalysis.module.community.entity.TopicCommentMediaInsertRow;
 import com.drinkindev.moviedataanalysis.module.community.dto.TopicCommentCreateRequest;
 import com.drinkindev.moviedataanalysis.module.community.dto.TopicCommentUpdateRequest;
 import com.drinkindev.moviedataanalysis.module.community.dto.TopicCreateRequest;
 import com.drinkindev.moviedataanalysis.module.community.dto.TopicUpdateRequest;
 import com.drinkindev.moviedataanalysis.module.community.entity.TopicCommentProjection;
+import com.drinkindev.moviedataanalysis.module.community.entity.TopicPostMediaInsertRow;
 import com.drinkindev.moviedataanalysis.module.community.entity.TopicProjection;
 import com.drinkindev.moviedataanalysis.module.community.mapper.TopicMapper;
 import com.drinkindev.moviedataanalysis.module.community.service.TopicService;
 import com.drinkindev.moviedataanalysis.module.community.vo.TopicCardVO;
 import com.drinkindev.moviedataanalysis.module.community.vo.TopicCommentVO;
 import com.drinkindev.moviedataanalysis.module.community.vo.TopicDetailVO;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,10 +47,14 @@ public class TopicServiceImpl implements TopicService {
     private static final String BEHAVIOR_UNLIKE_TOPIC = "UNLIKE_TOPIC";
     private static final String BEHAVIOR_FAVORITE_TOPIC = "FAVORITE_TOPIC";
     private static final String BEHAVIOR_UNFAVORITE_TOPIC = "UNFAVORITE_TOPIC";
+    private static final String BEHAVIOR_LIKE_TOPIC_COMMENT = "LIKE_TOPIC_COMMENT";
+    private static final String BEHAVIOR_UNLIKE_TOPIC_COMMENT = "UNLIKE_TOPIC_COMMENT";
+    private static final int MAX_TOPIC_IMAGE_COUNT = 9;
 
     private final TopicMapper topicMapper;
     private final CurrentUserService currentUserService;
     private final IdGenerator idGenerator;
+    private final FileStorageProperties fileStorageProperties;
 
     @Override
     @Transactional(readOnly = true)
@@ -71,6 +81,10 @@ public class TopicServiceImpl implements TopicService {
                 normalizeTitle(request == null ? null : request.title()),
                 normalizeContent(request == null ? null : request.content(), 5000),
                 AUDIT_PENDING);
+        List<TopicPostMediaInsertRow> mediaRows = topicMediaRows(topicId, request == null ? null : request.imageUrls());
+        if (!mediaRows.isEmpty()) {
+            topicMapper.insertTopicMedia(mediaRows);
+        }
         insertBehaviorLog(userId, BEHAVIOR_CREATE_TOPIC, TARGET_TOPIC, topicId, null);
         return new IdVO(topicId);
     }
@@ -83,7 +97,7 @@ public class TopicServiceImpl implements TopicService {
                 normalizedTopicId,
                 currentUserService.currentUserIdOrNull());
         if (topic == null) {
-            throw new BusinessException(ErrorCode.REVIEW_001, "topic not found");
+            throw new BusinessException(ErrorCode.TOPIC_001);
         }
         return toDetailVO(topic);
     }
@@ -102,6 +116,13 @@ public class TopicServiceImpl implements TopicService {
                 normalizeTitle(request == null ? null : request.title()),
                 normalizeContent(request == null ? null : request.content(), 5000),
                 AUDIT_PENDING);
+        topicMapper.deleteTopicMedia(normalizedTopicId);
+        List<TopicPostMediaInsertRow> mediaRows = topicMediaRows(
+                normalizedTopicId,
+                request == null ? null : request.imageUrls());
+        if (!mediaRows.isEmpty()) {
+            topicMapper.insertTopicMedia(mediaRows);
+        }
         insertBehaviorLog(userId, BEHAVIOR_UPDATE_TOPIC, TARGET_TOPIC, normalizedTopicId, null);
     }
 
@@ -124,8 +145,9 @@ public class TopicServiceImpl implements TopicService {
         requireApprovedOpenTopic(normalizedTopicId);
         PageRequest pageRequest = PageRequest.of(pageNo, pageSize);
         long total = topicMapper.countApprovedComments(normalizedTopicId);
+        Long currentUserId = currentUserService.currentUserIdOrNull();
         var records = topicMapper
-                .selectApprovedComments(normalizedTopicId, pageRequest.offset(), pageRequest.pageSize())
+                .selectApprovedComments(normalizedTopicId, currentUserId, pageRequest.offset(), pageRequest.pageSize())
                 .stream()
                 .map(this::toCommentVO)
                 .toList();
@@ -142,7 +164,7 @@ public class TopicServiceImpl implements TopicService {
         if (parentCommentId != null) {
             parentCommentId = normalizeId(parentCommentId, "parentCommentId");
             if (topicMapper.countApprovedTopicComment(normalizedTopicId, parentCommentId) == 0) {
-                throw new BusinessException(ErrorCode.REVIEW_001, "parent comment not found");
+                throw new BusinessException(ErrorCode.TOPIC_COMMENT_001, "parent comment not found");
             }
         }
         Long commentId = idGenerator.nextId();
@@ -153,6 +175,12 @@ public class TopicServiceImpl implements TopicService {
                 userId,
                 normalizeContent(request == null ? null : request.content(), 1000),
                 AUDIT_PENDING);
+        List<TopicCommentMediaInsertRow> mediaRows = commentMediaRows(
+                commentId,
+                request == null ? null : request.imageUrls());
+        if (!mediaRows.isEmpty()) {
+            topicMapper.insertCommentMedia(mediaRows);
+        }
         insertBehaviorLog(userId, BEHAVIOR_CREATE_TOPIC_COMMENT, TARGET_TOPIC, normalizedTopicId,
                 "{\"commentId\":" + commentId + "}");
         return new IdVO(commentId);
@@ -167,12 +195,23 @@ public class TopicServiceImpl implements TopicService {
         if (topicMapper.countOwnedComment(normalizedTopicId, normalizedCommentId, userId) == 0) {
             throw new BusinessException(ErrorCode.AUTH_002);
         }
+        String beforeAuditStatus = topicMapper.selectCommentAuditStatus(normalizedTopicId, normalizedCommentId);
         topicMapper.updateComment(
                 normalizedCommentId,
                 normalizedTopicId,
                 userId,
                 normalizeContent(request == null ? null : request.content(), 1000),
                 AUDIT_PENDING);
+        if (AUDIT_APPROVED.equals(beforeAuditStatus)) {
+            topicMapper.decrementTopicCommentCount(normalizedTopicId);
+        }
+        topicMapper.deleteCommentMedia(normalizedCommentId);
+        List<TopicCommentMediaInsertRow> mediaRows = commentMediaRows(
+                normalizedCommentId,
+                request == null ? null : request.imageUrls());
+        if (!mediaRows.isEmpty()) {
+            topicMapper.insertCommentMedia(mediaRows);
+        }
         insertBehaviorLog(userId, BEHAVIOR_UPDATE_TOPIC_COMMENT, TARGET_TOPIC_COMMENT, normalizedCommentId, null);
     }
 
@@ -245,6 +284,36 @@ public class TopicServiceImpl implements TopicService {
         }
     }
 
+    @Override
+    @Transactional
+    public void likeComment(Long topicId, Long commentId) {
+        long userId = currentUserService.requireCurrentUserId();
+        Long normalizedTopicId = normalizeId(topicId, "topicId");
+        Long normalizedCommentId = normalizeId(commentId, "commentId");
+        requireApprovedOpenTopic(normalizedTopicId);
+        requireApprovedComment(normalizedTopicId, normalizedCommentId);
+        int inserted = topicMapper.insertCommentLike(idGenerator.nextId(), normalizedCommentId, userId);
+        if (inserted > 0) {
+            topicMapper.incrementCommentLikeCount(normalizedCommentId);
+            insertBehaviorLog(userId, BEHAVIOR_LIKE_TOPIC_COMMENT, TARGET_TOPIC_COMMENT, normalizedCommentId, null);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void unlikeComment(Long topicId, Long commentId) {
+        long userId = currentUserService.requireCurrentUserId();
+        Long normalizedTopicId = normalizeId(topicId, "topicId");
+        Long normalizedCommentId = normalizeId(commentId, "commentId");
+        requireApprovedOpenTopic(normalizedTopicId);
+        requireApprovedComment(normalizedTopicId, normalizedCommentId);
+        int deleted = topicMapper.deleteCommentLike(normalizedCommentId, userId);
+        if (deleted > 0) {
+            topicMapper.decrementCommentLikeCount(normalizedCommentId);
+            insertBehaviorLog(userId, BEHAVIOR_UNLIKE_TOPIC_COMMENT, TARGET_TOPIC_COMMENT, normalizedCommentId, null);
+        }
+    }
+
     private TopicCardVO toCardVO(TopicProjection projection) {
         return TopicCardVO.builder()
                 .topicId(projection.getTopicId())
@@ -253,6 +322,7 @@ public class TopicServiceImpl implements TopicService {
                 .avatarUrl(projection.getAvatarUrl())
                 .title(projection.getTitle())
                 .summary(summary(projection.getContent()))
+                .imageUrls(splitImageUrls(projection.getImageUrlsCsv()))
                 .likeCount(nullToZero(projection.getLikeCount()))
                 .commentCount(nullToZero(projection.getCommentCount()))
                 .favoriteCount(nullToZero(projection.getFavoriteCount()))
@@ -271,6 +341,7 @@ public class TopicServiceImpl implements TopicService {
                 .avatarUrl(projection.getAvatarUrl())
                 .title(projection.getTitle())
                 .content(projection.getContent())
+                .imageUrls(splitImageUrls(projection.getImageUrlsCsv()))
                 .likeCount(nullToZero(projection.getLikeCount()))
                 .commentCount(nullToZero(projection.getCommentCount()))
                 .favoriteCount(nullToZero(projection.getFavoriteCount()))
@@ -290,7 +361,9 @@ public class TopicServiceImpl implements TopicService {
                 .nickname(projection.getNickname())
                 .avatarUrl(projection.getAvatarUrl())
                 .content(projection.getContent())
+                .imageUrls(splitImageUrls(projection.getImageUrlsCsv()))
                 .likeCount(nullToZero(projection.getLikeCount()))
+                .likedByCurrentUser(Boolean.TRUE.equals(projection.getLikedByCurrentUser()))
                 .createdAt(projection.getCreatedAt())
                 .updatedAt(projection.getUpdatedAt())
                 .build();
@@ -298,7 +371,13 @@ public class TopicServiceImpl implements TopicService {
 
     private void requireApprovedOpenTopic(Long topicId) {
         if (topicMapper.countApprovedOpenTopic(topicId) == 0) {
-            throw new BusinessException(ErrorCode.REVIEW_001, "topic not found");
+            throw new BusinessException(ErrorCode.TOPIC_001);
+        }
+    }
+
+    private void requireApprovedComment(Long topicId, Long commentId) {
+        if (topicMapper.countApprovedTopicComment(topicId, commentId) == 0) {
+            throw new BusinessException(ErrorCode.TOPIC_COMMENT_001);
         }
     }
 
@@ -341,6 +420,78 @@ public class TopicServiceImpl implements TopicService {
 
     private int nullToZero(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    private List<TopicPostMediaInsertRow> topicMediaRows(Long topicId, List<String> imageUrls) {
+        List<String> normalizedUrls = normalizeImageUrls(imageUrls, "话题图片");
+        return IntStream.range(0, normalizedUrls.size())
+                .mapToObj(index -> new TopicPostMediaInsertRow(
+                        idGenerator.nextId(),
+                        topicId,
+                        normalizedUrls.get(index),
+                        index + 1))
+                .toList();
+    }
+
+    private List<TopicCommentMediaInsertRow> commentMediaRows(Long commentId, List<String> imageUrls) {
+        List<String> normalizedUrls = normalizeImageUrls(imageUrls, "回复图片");
+        return IntStream.range(0, normalizedUrls.size())
+                .mapToObj(index -> new TopicCommentMediaInsertRow(
+                        idGenerator.nextId(),
+                        commentId,
+                        normalizedUrls.get(index),
+                        index + 1))
+                .toList();
+    }
+
+    private List<String> normalizeImageUrls(List<String> imageUrls, String label) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            return List.of();
+        }
+        List<String> normalizedUrls = imageUrls.stream()
+                .map(url -> normalizeImageUrl(url, label))
+                .filter(url -> !url.isBlank())
+                .distinct()
+                .toList();
+        if (normalizedUrls.size() > MAX_TOPIC_IMAGE_COUNT) {
+            throw new BusinessException(ErrorCode.COMMON_001, label + "数量不能超过 9 张");
+        }
+        return normalizedUrls;
+    }
+
+    private String normalizeImageUrl(String url, String label) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        String normalized = url.trim();
+        if (normalized.length() > 512) {
+            throw new BusinessException(ErrorCode.COMMON_001, label + " URL 长度不能超过 512");
+        }
+        if (!normalized.startsWith(trustedImagePrefix())) {
+            throw new BusinessException(ErrorCode.COMMON_001, label + "必须来自系统上传接口");
+        }
+        return normalized;
+    }
+
+    private String trustedImagePrefix() {
+        String prefix = fileStorageProperties.getPublicUrlPrefix();
+        if (prefix == null || prefix.isBlank()) {
+            prefix = "/api/v1/files";
+        }
+        while (prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        return prefix + "/images/";
+    }
+
+    private List<String> splitImageUrls(String imageUrlsCsv) {
+        if (imageUrlsCsv == null || imageUrlsCsv.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(imageUrlsCsv.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isBlank())
+                .toList();
     }
 
     private void insertBehaviorLog(Long userId, String behaviorType, String targetType, Long targetId, String extraJson) {

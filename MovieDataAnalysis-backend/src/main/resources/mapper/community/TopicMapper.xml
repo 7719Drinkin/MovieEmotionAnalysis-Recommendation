@@ -12,6 +12,7 @@
         <result property="avatarUrl" column="avatar_url"/>
         <result property="title" column="title"/>
         <result property="content" column="content"/>
+        <result property="imageUrlsCsv" column="image_urls_csv"/>
         <result property="auditStatus" column="audit_status"/>
         <result property="status" column="status"/>
         <result property="likeCount" column="like_count"/>
@@ -32,8 +33,10 @@
         <result property="nickname" column="nickname"/>
         <result property="avatarUrl" column="avatar_url"/>
         <result property="content" column="content"/>
+        <result property="imageUrlsCsv" column="image_urls_csv"/>
         <result property="auditStatus" column="audit_status"/>
         <result property="likeCount" column="like_count"/>
+        <result property="likedByCurrentUser" column="liked_by_current_user"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
@@ -45,6 +48,7 @@
         p.avatar_url,
         t.title,
         t.content,
+        tm.image_urls_csv,
         t.audit_status,
         t.status,
         t.like_count,
@@ -59,6 +63,13 @@
     <sql id="TopicJoins">
         LEFT JOIN user_profile p ON p.user_id = t.user_id
         LEFT JOIN user_account u ON u.id = t.user_id
+        LEFT JOIN (
+            SELECT
+                topic_id,
+                GROUP_CONCAT(media_url ORDER BY sort_no ASC, id ASC SEPARATOR ',') AS image_urls_csv
+            FROM topic_post_media
+            GROUP BY topic_id
+        ) tm ON tm.topic_id = t.id
         LEFT JOIN topic_like tl ON tl.topic_id = t.id AND tl.user_id = #{currentUserId}
         LEFT JOIN favorite_record fav ON fav.target_type = 'TOPIC'
             AND fav.target_id = t.id
@@ -134,13 +145,23 @@
             COALESCE(p.nickname, u.username, CONCAT('user-', c.user_id)) AS nickname,
             p.avatar_url,
             c.content,
+            cm.image_urls_csv,
             c.audit_status,
             c.like_count,
+            CASE WHEN cl.id IS NULL THEN FALSE ELSE TRUE END AS liked_by_current_user,
             DATE_FORMAT(c.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
             DATE_FORMAT(c.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
         FROM topic_comment c
+        LEFT JOIN (
+            SELECT
+                comment_id,
+                GROUP_CONCAT(media_url ORDER BY sort_no ASC, id ASC SEPARATOR ',') AS image_urls_csv
+            FROM topic_comment_media
+            GROUP BY comment_id
+        ) cm ON cm.comment_id = c.id
         LEFT JOIN user_profile p ON p.user_id = c.user_id
         LEFT JOIN user_account u ON u.id = c.user_id
+        LEFT JOIN topic_comment_like cl ON cl.comment_id = c.id AND cl.user_id = #{currentUserId}
         WHERE c.topic_id = #{topicId}
           AND c.audit_status = 'APPROVED'
         ORDER BY c.created_at ASC, c.id ASC
@@ -192,6 +213,30 @@
         )
     </insert>
 
+    <insert id="insertTopicMedia">
+        INSERT INTO topic_post_media (
+            id,
+            topic_id,
+            media_url,
+            sort_no,
+            created_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (
+                #{row.id},
+                #{row.topicId},
+                #{row.mediaUrl},
+                #{row.sortNo},
+                NOW()
+            )
+        </foreach>
+    </insert>
+
+    <delete id="deleteTopicMedia">
+        DELETE FROM topic_post_media
+        WHERE topic_id = #{topicId}
+    </delete>
+
     <update id="updateTopic">
         UPDATE topic_post
         SET title = #{title},
@@ -236,6 +281,30 @@
             NOW()
         )
     </insert>
+
+    <insert id="insertCommentMedia">
+        INSERT INTO topic_comment_media (
+            id,
+            comment_id,
+            media_url,
+            sort_no,
+            created_at
+        ) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (
+                #{row.id},
+                #{row.commentId},
+                #{row.mediaUrl},
+                #{row.sortNo},
+                NOW()
+            )
+        </foreach>
+    </insert>
+
+    <delete id="deleteCommentMedia">
+        DELETE FROM topic_comment_media
+        WHERE comment_id = #{commentId}
+    </delete>
 
     <update id="updateComment">
         UPDATE topic_comment
@@ -334,6 +403,40 @@
         SET comment_count = GREATEST(comment_count - 1, 0),
             updated_at = NOW()
         WHERE id = #{topicId}
+    </update>
+
+    <insert id="insertCommentLike">
+        INSERT IGNORE INTO topic_comment_like (
+            id,
+            comment_id,
+            user_id,
+            created_at
+        ) VALUES (
+            #{id},
+            #{commentId},
+            #{userId},
+            NOW()
+        )
+    </insert>
+
+    <delete id="deleteCommentLike">
+        DELETE FROM topic_comment_like
+        WHERE comment_id = #{commentId}
+          AND user_id = #{userId}
+    </delete>
+
+    <update id="incrementCommentLikeCount">
+        UPDATE topic_comment
+        SET like_count = like_count + 1,
+            updated_at = NOW()
+        WHERE id = #{commentId}
+    </update>
+
+    <update id="decrementCommentLikeCount">
+        UPDATE topic_comment
+        SET like_count = GREATEST(like_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{commentId}
     </update>
 
     <insert id="insertBehaviorLog">

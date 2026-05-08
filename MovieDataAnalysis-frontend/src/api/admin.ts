@@ -11,6 +11,7 @@ import type {
   JobSubmitVO,
   JobLogVO,
   MovieAdminPageParams,
+  MovieAdminDetailVO,
   MovieAdminUpsertRequest,
   MovieAdminVO,
   PageResponse,
@@ -165,6 +166,10 @@ export function fetchAdminMovies(params: MovieAdminPageParams = {}): Promise<Pag
   return unwrapResponse<PageResponse<MovieAdminVO>>(
     http.get('/admin/movies', { params: { pageNo: 1, pageSize: 10, ...params } }),
   )
+}
+
+export function fetchAdminMovieDetail(movieId: EntityId): Promise<MovieAdminDetailVO> {
+  return unwrapResponse<MovieAdminDetailVO>(http.get(`/admin/movies/${movieId}`))
 }
 
 export function createAdminMovie(payload: MovieAdminUpsertRequest): Promise<IdVO> {

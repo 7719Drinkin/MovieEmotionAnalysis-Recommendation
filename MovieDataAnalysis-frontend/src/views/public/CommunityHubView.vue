@@ -11,6 +11,7 @@ import {
   unfavoriteTopic,
   unlikeTopic,
 } from '@/api/community'
+import { uploadImage } from '@/api/file'
 import { useAuthStore } from '@/stores/auth'
 import type { EntityId, ReviewVO, SentimentSummaryVO, TopicCardVO } from '@/types/api'
 
@@ -22,12 +23,15 @@ const topics = ref<TopicCardVO[]>([])
 const sentimentSummary = ref<SentimentSummaryVO | null>(null)
 const loading = ref(false)
 const submittingTopic = ref(false)
+const uploadingTopicImages = ref(false)
 const interactingTopicId = ref<EntityId | null>(null)
 const errorMessage = ref('')
 const actionMessage = ref('')
+const topicImageInput = ref<HTMLInputElement | null>(null)
 const topicForm = ref({
   title: '',
   content: '',
+  imageUrls: [] as string[],
 })
 
 const sentimentCards = computed(() => [
@@ -97,13 +101,52 @@ async function submitTopic() {
     await createTopic({
       title: topicForm.value.title.trim(),
       content: topicForm.value.content.trim(),
+      imageUrls: topicForm.value.imageUrls,
     })
-    topicForm.value = { title: '', content: '' }
+    topicForm.value = { title: '', content: '', imageUrls: [] }
     actionMessage.value = '话题已提交，管理员审核通过后会出现在社区列表中。'
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '话题发布失败'
   } finally {
     submittingTopic.value = false
+  }
+}
+
+function triggerTopicImageUpload() {
+  topicImageInput.value?.click()
+}
+
+function removeTopicImage(index: number) {
+  topicForm.value.imageUrls.splice(index, 1)
+}
+
+async function handleTopicImageSelection(event: Event) {
+  const input = event.target as HTMLInputElement | null
+  const files = Array.from(input?.files ?? [])
+  if (files.length === 0) {
+    return
+  }
+  if (!await requireSignedIn()) {
+    if (input) {
+      input.value = ''
+    }
+    return
+  }
+  uploadingTopicImages.value = true
+  errorMessage.value = ''
+  actionMessage.value = ''
+  try {
+    const uploads = await Promise.all(files.map((file) => uploadImage(file)))
+    const nextUrls = [...topicForm.value.imageUrls, ...uploads.map((item) => item.fileUrl)]
+    topicForm.value.imageUrls = Array.from(new Set(nextUrls)).slice(0, 9)
+    actionMessage.value = `已上传 ${uploads.length} 张话题图片`
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '话题图片上传失败'
+  } finally {
+    uploadingTopicImages.value = false
+    if (input) {
+      input.value = ''
+    }
   }
 }
 
@@ -243,9 +286,57 @@ onMounted(() => {
                 maxlength="5000"
                 placeholder="写下你的观点、推荐理由或讨论问题"
               ></textarea>
+              <input
+                ref="topicImageInput"
+                accept="image/*"
+                class="hidden"
+                multiple
+                type="file"
+                @change="handleTopicImageSelection"
+              >
+              <div class="rounded-[20px] border border-dashed border-black/10 bg-white/70 p-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-neutral-950">话题配图</p>
+                    <p class="text-xs text-[var(--app-muted)]">最多 9 张，直接复用系统图片上传接口。</p>
+                  </div>
+                  <button
+                    class="deck-button deck-button-muted px-3 py-2 text-xs"
+                    :disabled="uploadingTopicImages || !authStore.isAuthenticated || topicForm.imageUrls.length >= 9"
+                    type="button"
+                    @click="triggerTopicImageUpload"
+                  >
+                    {{ uploadingTopicImages ? '上传中...' : '上传图片' }}
+                  </button>
+                </div>
+
+                <div
+                  v-if="topicForm.imageUrls.length > 0"
+                  class="mt-3 grid gap-3 sm:grid-cols-3"
+                >
+                  <div
+                    v-for="(imageUrl, index) in topicForm.imageUrls"
+                    :key="`${imageUrl}-${index}`"
+                    class="overflow-hidden rounded-[18px] border border-black/10 bg-neutral-950/5"
+                  >
+                    <img
+                      :src="imageUrl"
+                      alt="话题图片预览"
+                      class="h-28 w-full object-cover"
+                    >
+                    <button
+                      class="deck-button deck-button-muted w-full rounded-none border-0 px-3 py-2 text-xs"
+                      type="button"
+                      @click="removeTopicImage(index)"
+                    >
+                      移除
+                    </button>
+                  </div>
+                </div>
+              </div>
               <button
                 class="deck-button deck-button-primary w-full"
-                :disabled="submittingTopic || !authStore.isAuthenticated"
+                :disabled="submittingTopic || uploadingTopicImages || !authStore.isAuthenticated"
                 type="submit"
               >
                 {{ submittingTopic ? '提交中...' : '提交审核' }}
@@ -304,6 +395,18 @@ onMounted(() => {
                 </span>
               </div>
               <p class="mt-4 line-clamp-3 text-sm leading-7 text-neutral-700">{{ topic.summary }}</p>
+              <div
+                v-if="topic.imageUrls.length > 0"
+                class="mt-4 grid gap-2 sm:grid-cols-3"
+              >
+                <img
+                  v-for="(imageUrl, index) in topic.imageUrls.slice(0, 3)"
+                  :key="`${topic.topicId}-${index}`"
+                  :src="imageUrl"
+                  alt="话题图片"
+                  class="h-24 w-full rounded-[16px] border border-black/10 object-cover"
+                >
+              </div>
             </RouterLink>
 
             <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-black/10 pt-4">

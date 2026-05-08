@@ -2,6 +2,8 @@ package com.drinkindev.moviedataanalysis.module.community.vo;
 
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import java.util.Collections;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,6 +29,9 @@ public class TopicCardVO {
     private String title;
 
     private String summary;
+
+    @Builder.Default
+    private List<String> imageUrls = Collections.emptyList();
 
     private Integer likeCount;
 

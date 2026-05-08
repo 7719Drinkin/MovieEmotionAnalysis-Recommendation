@@ -29,7 +29,8 @@
 | `MovieAggregate` | `module.movie` | `MovieEntity` `MovieGenreEntity` `MovieTagEntity` `MoviePersonEntity` `MovieRatingSummaryEntity` | 电影主数据聚合 |
 | `PlaylistAggregate` | `module.movie` | `PlaylistEntity` `PlaylistItemEntity` | 电影单聚合 |
 | `ReviewAggregate` | `module.community` | `MovieRatingEntity` `MovieReviewEntity` `ReviewMediaEntity` `ReviewLikeEntity` | 评分评论聚合 |
-| `TopicAggregate` | `module.community` | `TopicPostEntity` `TopicCommentEntity` `TopicLikeEntity` | 话题聚合 |
+| `TopicAggregate` | `module.community` | `TopicPostEntity` `TopicCommentEntity` `TopicLikeEntity` `TopicPostMediaEntity` `TopicCommentMediaEntity` `TopicCommentLikeEntity` | 话题聚合 |
+| `FileAggregate` | `module.file` | `FileResourceEntity` | 上传文件资源聚合 |
 | `TaskAggregate` | `module.task` | `DataSourceConfigEntity` `SourceSyncJobEntity` `EtlJobEntity` `TaskJobLogEntity` | 任务聚合 |
 | `ModelAggregate` | `module.task` | `ModelConfigEntity` `ModelTrainingJobEntity` `ModelVersionEntity` | 模型配置聚合 |
 
@@ -255,9 +256,49 @@
 | topicId | Long | 话题 ID |
 | userId | Long | 用户 ID |
 
-## 7. 推荐与分析模块数据结构
+### 6.9 `TopicPostMediaEntity`
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | Long | 主键 |
+| topicId | Long | 话题 ID |
+| mediaUrl | String | 图片 URL |
+| sortNo | Integer | 排序 |
 
-### 7.1 `RecommendationResultEntity`
+### 6.10 `TopicCommentMediaEntity`
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | Long | 主键 |
+| commentId | Long | 回复 ID |
+| mediaUrl | String | 图片 URL |
+| sortNo | Integer | 排序 |
+
+### 6.11 `TopicCommentLikeEntity`
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | Long | 主键 |
+| commentId | Long | 回复 ID |
+| userId | Long | 用户 ID |
+
+## 7. 文件模块数据结构
+
+### 7.1 `FileResourceEntity`
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | Long | 文件 ID |
+| ownerUserId | Long | 上传用户 ID |
+| originalFileName | String | 原始文件名 |
+| storedFileName | String | 存储文件名 |
+| fileUrl | String | 对外访问 URL |
+| fileSize | Long | 文件大小，单位字节 |
+| contentType | String | MIME 类型 |
+| fileCategory | String | 文件类别，如 `IMAGE` |
+| storageType | String | 存储类型，如 `LOCAL` |
+| storagePath | String | 服务端本地存储路径，不对前端暴露 |
+| status | String | 状态，如 `ACTIVE` |
+
+## 8. 推荐与分析模块数据结构
+
+### 8.1 `RecommendationResultEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 主键 |
@@ -271,7 +312,7 @@
 | generatedAt | LocalDateTime | 生成时间 |
 | expiredAt | LocalDateTime | 失效时间 |
 
-### 7.2 `DashboardMetricSnapshotEntity`
+### 8.2 `DashboardMetricSnapshotEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 主键 |
@@ -280,9 +321,9 @@
 | metricValue | BigDecimal | 指标值 |
 | extraJson | String | 扩展维度 JSON |
 
-## 8. 任务与管理模块数据结构
+## 9. 任务与管理模块数据结构
 
-### 8.1 `DataSourceConfigEntity`
+### 9.1 `DataSourceConfigEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 数据源 ID |
@@ -295,7 +336,7 @@
 | syncConfigJson | String | 同步参数 |
 | status | CommonStatusEnum | 状态 |
 
-### 8.2 `SourceSyncJobEntity`
+### 9.2 `SourceSyncJobEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 任务 ID |
@@ -318,7 +359,7 @@
 | startedAt | LocalDateTime | 开始时间 |
 | finishedAt | LocalDateTime | 结束时间 |
 
-### 8.3 `EtlJobEntity`
+### 9.3 `EtlJobEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 任务 ID |
@@ -341,7 +382,7 @@
 | startedAt | LocalDateTime | 开始时间 |
 | finishedAt | LocalDateTime | 结束时间 |
 
-### 8.4 `TaskJobLogEntity`
+### 9.4 `TaskJobLogEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 日志 ID |
@@ -354,7 +395,7 @@
 | message | String | 内容 |
 | contextJson | String | 扩展上下文 |
 
-### 8.5 `ModelConfigEntity`
+### 9.5 `ModelConfigEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 配置 ID |
@@ -364,7 +405,7 @@
 | labelTable | String | 标签表 |
 | versionNo | String | 版本号 |
 
-### 8.6 `ModelTrainingJobEntity`
+### 9.6 `ModelTrainingJobEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 训练任务 ID |
@@ -381,7 +422,7 @@
 | startedAt | LocalDateTime | 开始时间 |
 | finishedAt | LocalDateTime | 结束时间 |
 
-### 8.7 `ModelVersionEntity`
+### 9.7 `ModelVersionEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 版本 ID |
@@ -392,7 +433,7 @@
 | publishStatus | PublishStatusEnum | 发布状态 |
 | publishedAt | LocalDateTime | 发布时间 |
 
-### 8.8 `AuditLogEntity`
+### 9.8 `AuditLogEntity`
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | Long | 审计日志 ID |

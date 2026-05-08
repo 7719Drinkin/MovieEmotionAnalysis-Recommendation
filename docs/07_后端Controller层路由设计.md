@@ -113,18 +113,24 @@
 | POST | `/topics/{topicId}/comments` | 已登录 | 发布回复 | `TopicCommentCreateRequest` | `ApiResponse<IdVO>` |
 | PUT | `/topics/{topicId}/comments/{commentId}` | 已登录 | 编辑回复 | `TopicCommentUpdateRequest` | `ApiResponse<Void>` |
 | DELETE | `/topics/{topicId}/comments/{commentId}` | 已登录 | 删除回复 | `topicId` `commentId` | `ApiResponse<Void>` |
+| POST | `/topics/{topicId}/comments/{commentId}/likes` | 已登录 | 点赞回复 | `topicId` `commentId` | `ApiResponse<Void>` |
+| DELETE | `/topics/{topicId}/comments/{commentId}/likes` | 已登录 | 取消点赞回复 | `topicId` `commentId` | `ApiResponse<Void>` |
 | POST | `/topics/{topicId}/likes` | 已登录 | 点赞话题 | `topicId` | `ApiResponse<Void>` |
 | DELETE | `/topics/{topicId}/likes` | 已登录 | 取消点赞话题 | `topicId` | `ApiResponse<Void>` |
 | POST | `/topics/{topicId}/favorites` | 已登录 | 收藏话题 | `topicId` | `ApiResponse<Void>` |
 | DELETE | `/topics/{topicId}/favorites` | 已登录 | 取消收藏话题 | `topicId` | `ApiResponse<Void>` |
 
-说明：话题社区第一版已实现公开列表、详情、发帖、编辑、删除、回复、点赞和话题收藏接口。用户发布或编辑的话题、回复默认进入 `PENDING`，公开查询仅返回 `APPROVED + OPEN` 的话题及 `APPROVED` 的回复；话题收藏复用 `favorite_record`，`targetType=TOPIC`。
+说明：
+- `TopicCreateRequest`、`TopicUpdateRequest`、`TopicCommentCreateRequest`、`TopicCommentUpdateRequest` 当前均支持 `imageUrls`，图片 URL 必须来自 `/files/images`。
+- 用户发布或编辑的话题、回复默认进入 `PENDING`，公开查询仅返回 `APPROVED + OPEN` 的话题及 `APPROVED` 的回复。
+- 话题收藏复用 `favorite_record`，`targetType=TOPIC`；回复点赞使用 `topic_comment_like`。
 
 ## 9. 文件上传路由
 
 | Method | Path | 权限 | 说明 | 主要请求参数 | 主要返回 |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/files/images` | 已登录 | 上传评论图、话题图、电影单封面 | `multipart/form-data` | `ApiResponse<FileUploadVO>` |
+| GET | `/files/images/{storedFileName}` | 游客/用户/管理员 | 读取已上传图片 | `storedFileName` | `image/*` |
 
 ## 10. 管理端仪表盘与告警路由
 
@@ -176,6 +182,7 @@
 | POST | `/admin/users/{userId}/role` | 管理员 | 配置用户角色 | `UserRoleChangeRequest` | `ApiResponse<Void>` |
 | GET | `/admin/users/{userId}/behaviors` | 管理员 | 用户行为轨迹 | `BehaviorPageQuery` | `ApiResponse<PageResponse<UserBehaviorVO>>` |
 | GET | `/admin/movies` | 管理员 | 电影管理列表 | `MovieAdminPageQuery` | `ApiResponse<PageResponse<MovieAdminVO>>` |
+| GET | `/admin/movies/{movieId}` | 管理员 | 电影管理详情，用于编辑回填 | `movieId` | `ApiResponse<MovieAdminDetailVO>` |
 | POST | `/admin/movies` | 管理员 | 新增电影 | `MovieAdminUpsertRequest` | `ApiResponse<IdVO>` |
 | PUT | `/admin/movies/{movieId}` | 管理员 | 编辑电影 | `MovieAdminUpsertRequest` | `ApiResponse<Void>` |
 | POST | `/admin/movies/{movieId}/publish` | 管理员 | 上架电影 | `movieId` | `ApiResponse<Void>` |

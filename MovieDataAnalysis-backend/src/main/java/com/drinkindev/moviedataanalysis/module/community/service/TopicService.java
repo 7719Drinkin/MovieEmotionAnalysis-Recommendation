@@ -37,4 +37,8 @@ public interface TopicService {
     void favoriteTopic(Long topicId);
 
     void unfavoriteTopic(Long topicId);
+
+    void likeComment(Long topicId, Long commentId);
+
+    void unlikeComment(Long topicId, Long commentId);
 }

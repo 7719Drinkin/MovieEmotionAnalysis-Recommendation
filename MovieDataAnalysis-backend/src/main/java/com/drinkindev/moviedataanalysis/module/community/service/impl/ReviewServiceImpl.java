@@ -6,6 +6,7 @@ import com.drinkindev.moviedataanalysis.common.page.PageResponse;
 import com.drinkindev.moviedataanalysis.common.util.IdGenerator;
 import com.drinkindev.moviedataanalysis.common.util.TraceIdContext;
 import com.drinkindev.moviedataanalysis.common.vo.IdVO;
+import com.drinkindev.moviedataanalysis.config.properties.FileStorageProperties;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheTtlConstants;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
@@ -47,11 +48,13 @@ public class ReviewServiceImpl implements ReviewService {
     private static final String BEHAVIOR_UNLIKE_REVIEW = "UNLIKE_REVIEW";
     private static final String TARGET_MOVIE = "MOVIE";
     private static final String TARGET_REVIEW = "REVIEW";
+    private static final int MAX_REVIEW_IMAGE_COUNT = 9;
 
     private final ReviewMapper reviewMapper;
     private final CacheClient cacheClient;
     private final IdGenerator idGenerator;
     private final CurrentUserService currentUserService;
+    private final FileStorageProperties fileStorageProperties;
 
     @Override
     @Transactional
@@ -252,10 +255,13 @@ public class ReviewServiceImpl implements ReviewService {
             return List.of();
         }
         List<String> normalizedUrls = imageUrls.stream()
-                .map(url -> url == null ? "" : url.trim())
+                .map(this::normalizeReviewImageUrl)
                 .filter(url -> !url.isBlank())
                 .distinct()
                 .toList();
+        if (normalizedUrls.size() > MAX_REVIEW_IMAGE_COUNT) {
+            throw new BusinessException(ErrorCode.COMMON_001, "评论图片数量不能超过 9 张");
+        }
         return IntStream.range(0, normalizedUrls.size())
                 .mapToObj(index -> new ReviewMediaInsertRow(
                         idGenerator.nextId(),
@@ -263,6 +269,31 @@ public class ReviewServiceImpl implements ReviewService {
                         normalizedUrls.get(index),
                         index + 1))
                 .toList();
+    }
+
+    private String normalizeReviewImageUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        String normalized = url.trim();
+        if (normalized.length() > 512) {
+            throw new BusinessException(ErrorCode.COMMON_001, "评论图片 URL 长度不能超过 512");
+        }
+        if (!normalized.startsWith(trustedImagePrefix())) {
+            throw new BusinessException(ErrorCode.COMMON_001, "评论图片必须来自系统上传接口");
+        }
+        return normalized;
+    }
+
+    private String trustedImagePrefix() {
+        String prefix = fileStorageProperties.getPublicUrlPrefix();
+        if (prefix == null || prefix.isBlank()) {
+            prefix = "/api/v1/files";
+        }
+        while (prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        return prefix + "/images/";
     }
 
     private List<String> splitImageUrls(String imageUrlsCsv) {

@@ -10,9 +10,11 @@ import com.drinkindev.moviedataanalysis.common.vo.IdVO;
 import com.drinkindev.moviedataanalysis.infra.cache.CacheClient;
 import com.drinkindev.moviedataanalysis.infra.cache.RedisKeys;
 import com.drinkindev.moviedataanalysis.module.admin.dto.MovieAdminUpsertRequest;
+import com.drinkindev.moviedataanalysis.module.admin.entity.MovieAdminDetailProjection;
 import com.drinkindev.moviedataanalysis.module.admin.entity.MovieAdminProjection;
 import com.drinkindev.moviedataanalysis.module.admin.mapper.MovieAdminMapper;
 import com.drinkindev.moviedataanalysis.module.admin.service.MovieAdminService;
+import com.drinkindev.moviedataanalysis.module.admin.vo.MovieAdminDetailVO;
 import com.drinkindev.moviedataanalysis.module.admin.vo.MovieAdminVO;
 import com.drinkindev.moviedataanalysis.module.auth.support.AuthenticatedUser;
 import com.drinkindev.moviedataanalysis.module.auth.support.CurrentUserContext;
@@ -69,6 +71,33 @@ public class MovieAdminServiceImpl implements MovieAdminService {
                 .map(this::toVO)
                 .toList();
         return PageResponse.of(pageRequest.pageNo(), pageRequest.pageSize(), total, records);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MovieAdminDetailVO getMovie(Long movieId) {
+        Long normalizedMovieId = normalizeRequiredId(movieId, "movieId");
+        MovieAdminDetailProjection projection = movieAdminMapper.selectMovieDetail(normalizedMovieId);
+        if (projection == null) {
+            throw new BusinessException(ErrorCode.MOVIE_001);
+        }
+        return MovieAdminDetailVO.builder()
+                .movieId(projection.getMovieId())
+                .title(projection.getTitle())
+                .originalTitle(projection.getOriginalTitle())
+                .summary(projection.getSummary())
+                .posterUrl(projection.getPosterUrl())
+                .releaseDate(projection.getReleaseDate())
+                .runtimeMinutes(projection.getRuntimeMinutes())
+                .language(projection.getLanguage())
+                .region(projection.getRegion())
+                .status(projection.getStatus())
+                .directorIds(parseIdCsv(projection.getDirectorIdsCsv()))
+                .actorIds(parseIdCsv(projection.getActorIdsCsv()))
+                .genreIds(parseIdCsv(projection.getGenreIdsCsv()))
+                .tagIds(parseIdCsv(projection.getTagIdsCsv()))
+                .updatedAt(projection.getUpdatedAt())
+                .build();
     }
 
     @Override
@@ -359,6 +388,17 @@ public class MovieAdminServiceImpl implements MovieAdminService {
                 .avgScore(projection.getAvgScore())
                 .updatedAt(projection.getUpdatedAt())
                 .build();
+    }
+
+    private List<Long> parseIdCsv(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(item -> !item.isBlank())
+                .map(Long::parseLong)
+                .toList();
     }
 
     private void evictMovieRelatedCaches(Long movieId) {

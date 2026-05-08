@@ -59,6 +59,7 @@ try {
   await page.goto(`${baseUrl}/community`, { waitUntil: 'networkidle' })
   await visibleText(page, '话题社区与评论洞察')
   await visibleText(page, '社区话题')
+  await visibleText(page, '话题配图')
 
   await page.goto(`${baseUrl}/login?redirect=/admin`, { waitUntil: 'networkidle' })
   await page.getByPlaceholder('用户名 / 邮箱 / 手机号').fill('seed_admin')

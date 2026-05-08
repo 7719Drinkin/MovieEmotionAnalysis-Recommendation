@@ -14,6 +14,25 @@
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
+    <resultMap id="MovieAdminDetailProjectionResultMap"
+            type="com.drinkindev.moviedataanalysis.module.admin.entity.MovieAdminDetailProjection">
+        <id property="movieId" column="movie_id"/>
+        <result property="title" column="title"/>
+        <result property="originalTitle" column="original_title"/>
+        <result property="summary" column="summary"/>
+        <result property="posterUrl" column="poster_url"/>
+        <result property="releaseDate" column="release_date"/>
+        <result property="runtimeMinutes" column="runtime_minutes"/>
+        <result property="language" column="language"/>
+        <result property="region" column="region"/>
+        <result property="status" column="status"/>
+        <result property="directorIdsCsv" column="director_ids_csv"/>
+        <result property="actorIdsCsv" column="actor_ids_csv"/>
+        <result property="genreIdsCsv" column="genre_ids_csv"/>
+        <result property="tagIdsCsv" column="tag_ids_csv"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
     <sql id="MovieAdminWhere">
         <where>
             <if test="status != null and status != ''">
@@ -51,6 +70,44 @@
         <include refid="MovieAdminWhere"/>
         ORDER BY m.updated_at DESC, m.id DESC
         LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectMovieDetail" resultMap="MovieAdminDetailProjectionResultMap">
+        SELECT
+            m.id AS movie_id,
+            m.title,
+            m.original_title,
+            m.summary,
+            m.poster_url,
+            m.release_date,
+            m.runtime_minutes,
+            m.language,
+            m.region,
+            m.status,
+            GROUP_CONCAT(DISTINCT CASE WHEN mp.relation_type = 'DIRECTOR' THEN mp.person_id END
+                ORDER BY mp.sort_no ASC, mp.person_id ASC SEPARATOR ',') AS director_ids_csv,
+            GROUP_CONCAT(DISTINCT CASE WHEN mp.relation_type = 'STARRING' THEN mp.person_id END
+                ORDER BY mp.sort_no ASC, mp.person_id ASC SEPARATOR ',') AS actor_ids_csv,
+            GROUP_CONCAT(DISTINCT mg.genre_id ORDER BY mg.genre_id ASC SEPARATOR ',') AS genre_ids_csv,
+            GROUP_CONCAT(DISTINCT mt.tag_id ORDER BY mt.tag_id ASC SEPARATOR ',') AS tag_ids_csv,
+            DATE_FORMAT(m.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
+        FROM movie m
+        LEFT JOIN movie_person mp ON mp.movie_id = m.id
+        LEFT JOIN movie_genre mg ON mg.movie_id = m.id
+        LEFT JOIN movie_tag mt ON mt.movie_id = m.id
+        WHERE m.id = #{movieId}
+        GROUP BY
+            m.id,
+            m.title,
+            m.original_title,
+            m.summary,
+            m.poster_url,
+            m.release_date,
+            m.runtime_minutes,
+            m.language,
+            m.region,
+            m.status,
+            m.updated_at
     </select>
 
     <select id="selectDefaultSourceId" resultType="long">
